@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { decide, split, undo, type Decisions, type Verdict } from '../core/session';
+import { decide, decideAll, split, undo, type Decisions, type Verdict } from '../core/session';
 import type { Provider, Track } from '../core/types';
 import { go, type Deck } from './App';
 import { Behind, Card, Leaving, type Exit } from './Card';
@@ -43,8 +43,18 @@ export function Swipe({ provider, deck, decisions, onChange }: Props) {
   const top = left[0];
   const where = deck.scope.kind === 'playlist' ? 'this playlist' : `your ${provider.libraryName}`;
 
+  // Within a mixed list, offer to settle everything left by this artist in one go.
+  const artist = deck.scope.kind === 'artist' || deck.scope.kind === 'album' || deck.scope.id === 'repeats' ? undefined : top?.artists[0];
+  const group = useMemo(() => (artist ? left.filter((t) => t.artists[0]?.id === artist.id) : []), [left, artist?.id]); // eslint-disable-line
+  const chooseAll = (v: Verdict) => {
+    setExits((e) => [...e.slice(-3), { key: n.current++, track: top!, verdict: v, x: 0, y: 0 }]);
+    setReturning(undefined);
+    onChange(decideAll(decisions, group.map((t) => t.id), v));
+  };
+
   const choose = (v: Verdict, x = 0, y = 0) => {
     if (!top) return;
+    navigator.vibrate?.(12);
     setExits((e) => [...e.slice(-3), { key: n.current++, track: top, verdict: v, x, y }]);
     setReturning(undefined);
     onChange(decide(decisions, top.id, v));
@@ -143,6 +153,23 @@ export function Swipe({ provider, deck, decisions, onChange }: Props) {
             <Icon name="check" />
           </button>
         </div>
+      )}
+      {top && artist && (
+        <p className="batch">
+          {group.length > 1 && (
+            <>
+              <span>
+                {group.length} left by {artist.name}
+              </span>
+              <button className="link" onClick={() => chooseAll('remove')}>
+                Cut all
+              </button>
+              <button className="link" onClick={() => chooseAll('keep')}>
+                Keep all
+              </button>
+            </>
+          )}
+        </p>
       )}
       {top && listening && <Listen provider={provider} track={top} />}
       {top && (

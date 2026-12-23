@@ -20,6 +20,7 @@ const Face = ({ track }: { track: Track }) => {
         <span className="stamp keep">Keep</span>
       </div>
       <div className="card-text">
+        {track.note && <span className="note">{track.note}</span>}
         <h2>{track.title}</h2>
         <p>{track.artists.map((a) => a.name).join(', ')}</p>
         <p className="fine">

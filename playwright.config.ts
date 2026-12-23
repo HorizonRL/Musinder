@@ -18,6 +18,6 @@ export default defineConfig({
   webServer: {
     command: `npx vite preview --port ${port}`,
     url: `http://127.0.0.1:${port}`,
-    reuseExistingServer: false,
+    reuseExistingServer: !process.env.CI,
   },
 });

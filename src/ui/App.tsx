@@ -1,6 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { withoutTracks } from '../core/group';
-import { loadDecisions, saveDecisions, split, type Decisions } from '../core/session';
+import {
+  loadDecisions,
+  loadUnfinished,
+  noteUnfinished,
+  saveDecisions,
+  saveUnfinished,
+  split,
+  type Decisions,
+} from '../core/session';
 import type { Playlist, Provider, RemoveResult, Scope, ServiceId, Track } from '../core/types';
 import { connectApple } from '../providers/apple';
 import { appleToken, spotifyClientId } from '../providers/config';
@@ -33,6 +41,8 @@ export const go = (v: View) => {
 };
 
 const deckKey = (p: Provider, s: Scope) => `musinder.deck.${p.id}.${p.account}.${s.kind}.${s.id}`;
+
+const unfinishedKey = (p: Provider) => `musinder.unfinished.${p.id}.${p.account}`;
 
 // Runs once per page load, because the code Spotify sends back can only be used once.
 let resumed: Promise<Provider | null> | null = null;
@@ -122,7 +132,11 @@ export function App() {
 
   function update(d: Decisions, target = deck) {
     setDecisions(d);
-    if (provider && target) saveDecisions(deckKey(provider, target.scope), d);
+    if (!provider || !target) return;
+    saveDecisions(deckKey(provider, target.scope), d);
+    const { kept, removed } = split(target.tracks, d);
+    const now = { scope: target.scope, total: target.tracks.length, decided: kept.length + removed.length, cuts: removed.length };
+    saveUnfinished(unfinishedKey(provider), noteUnfinished(loadUnfinished(unfinishedKey(provider)), now));
   }
 
   function open(scope: Scope, tracks: Track[]) {
@@ -138,8 +152,9 @@ export function App() {
     setOutcome({ ...result, before: deck.tracks });
     if (!result.removed.length) return;
     const gone = new Set(result.removed.map((t) => t.id));
-    setDeck({ ...deck, tracks: withoutTracks(deck.tracks, result.removed) });
-    update(decisions.filter(([id]) => !gone.has(id)));
+    const rest = { ...deck, tracks: withoutTracks(deck.tracks, result.removed) };
+    setDeck(rest);
+    update(decisions.filter(([id]) => !gone.has(id)), rest);
     if (deck.scope.kind === 'playlist') setPlaylists(null);
     else setLibrary((l) => l && withoutTracks(l, result.removed));
   }
@@ -161,6 +176,7 @@ export function App() {
           provider={provider}
           library={library}
           playlists={playlists}
+          unfinished={loadUnfinished(unfinishedKey(provider))}
           onLibrary={setLibrary}
           onPlaylists={setPlaylists}
           onOpen={open}

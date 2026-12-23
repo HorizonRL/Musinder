@@ -15,6 +15,7 @@ const RECORDS: [artist: string, album: string, shape: Shape, colors: [string, st
   ['Velvet Commuter', 'Night Bus', 'sun', ['#231942', '#e0b1cb', '#9f86c0'], ['Night Bus', 'Last Stop', 'Window Seat', 'Exact Change']],
   ['Lina Portobello', 'Mercado', 'waves', ['#ffb703', '#d62828', '#fff3d6'], ['Mercado', 'Naranja', 'Ten to Six']],
   ['Glass Harbour', 'Breakwater', 'rings', ['#d9e4ec', '#385f71', '#f2545b'], ['Breakwater', 'Fog Signal', 'Moorings']],
+  ['Velvet Commuter', 'Night Bus, Ten Years On', 'rings', ['#e0b1cb', '#231942', '#fffafc'], ['Night Bus - 2024 Remaster', 'Last Stop (Remastered)', 'Window Seat (Live)']],
   ['Tape Garden', 'Perennials', 'slab', ['#ffcad4', '#9d3c72', '#2b2d42'], ['Perennials', 'Mulch', 'Overgrown']],
 ];
 

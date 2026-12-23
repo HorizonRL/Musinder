@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { albumsOf, artistsOf, inScope } from '../core/group';
+import { albumsOf, artistsOf, inScope, repeatsOf, sorted, type Order } from '../core/group';
+import type { Unfinished } from '../core/session';
 import type { Playlist, Provider, Scope, Track } from '../core/types';
 import { Art, Icon } from './icons';
 
@@ -10,10 +11,20 @@ const TABS = [
   ['album', 'Albums'],
 ] as const;
 
+const ORDERS: [Order, string][] = [
+  ['listed', 'As listed'],
+  ['oldest', 'Oldest first'],
+  ['newest', 'Newest first'],
+  ['shuffled', 'Shuffled'],
+];
+const ORDER = 'musinder.order';
+const savedOrder = () => ORDERS.find(([o]) => o === localStorage.getItem(ORDER))?.[0] ?? 'listed';
+
 interface Props {
   provider: Provider;
   library: Track[] | null;
   playlists: Playlist[] | null;
+  unfinished: Unfinished[];
   onLibrary(t: Track[]): void;
   onPlaylists(p: Playlist[]): void;
   onOpen(scope: Scope, tracks: Track[]): void;
@@ -22,12 +33,13 @@ interface Props {
 
 export const songs = (n: number) => `${n.toLocaleString()} ${n === 1 ? 'song' : 'songs'}`;
 
-export function Pick({ provider, library, playlists, onLibrary, onPlaylists, onOpen, onLeave }: Props) {
+export function Pick({ provider, library, playlists, unfinished, onLibrary, onPlaylists, onOpen, onLeave }: Props) {
   const [tab, setTab] = useState<Scope['kind']>('playlist');
   const [query, setQuery] = useState('');
   const [progress, setProgress] = useState<[number, number] | null>(null);
   const [opening, setOpening] = useState('');
   const [error, setError] = useState('');
+  const [order, setOrder] = useState<Order>(savedOrder);
   const [attempt, setAttempt] = useState(0);
 
   const missing = tab === 'playlist' ? !playlists : !library;
@@ -58,18 +70,28 @@ export function Pick({ provider, library, playlists, onLibrary, onPlaylists, onO
     return q ? all.filter((r) => `${r.name} ${r.detail ?? ''}`.toLowerCase().includes(q)) : all;
   }, [tab, query, playlists, library]);
 
-  const openPlaylist = useCallback(
-    async (p: { id: string; name: string }) => {
-      setOpening(p.id);
+  const repeats = useMemo(() => (library ? repeatsOf(library) : []), [library]);
+
+  const open = useCallback(
+    async (scope: Scope) => {
+      setOpening(`${scope.kind}.${scope.id}`);
       setError('');
       try {
-        onOpen({ kind: 'playlist', id: p.id, name: p.name }, await provider.playlistTracks(p.id));
+        let tracks: Track[];
+        if (scope.kind === 'playlist') tracks = await provider.playlistTracks(scope.id);
+        else {
+          const all = library ?? (await provider.library((a, b) => setProgress([a, b])));
+          if (!library) onLibrary(all);
+          tracks = inScope(all, scope);
+        }
+        // Copies of a song only make sense side by side.
+        onOpen(scope, scope.id === 'repeats' ? tracks : sorted(tracks, order));
       } catch (e) {
         setError((e as Error).message);
         setOpening('');
       }
     },
-    [provider, onOpen],
+    [provider, library, order, onOpen, onLibrary],
   );
 
   return (
@@ -81,6 +103,28 @@ export function Pick({ provider, library, playlists, onLibrary, onPlaylists, onO
         </button>
       </header>
       <h1>What are we cleaning up?</h1>
+      {unfinished.length > 0 && (
+        <section className="unfinished" aria-labelledby="unfinished-title">
+          <h2 id="unfinished-title">Pick up where you left off</h2>
+          <ul>
+            {unfinished.slice(0, 3).map((u) => (
+              <li key={`${u.scope.kind}.${u.scope.id}`}>
+                <button disabled={opening !== ''} onClick={() => open(u.scope)}>
+                  <strong>{u.scope.name}</strong>
+                  <span>
+                    {opening === `${u.scope.kind}.${u.scope.id}`
+                      ? 'Opening'
+                      : [u.decided < u.total && `${(u.total - u.decided).toLocaleString()} left`, u.cuts > 0 && `${songs(u.cuts)} waiting to be removed`]
+                          .filter(Boolean)
+                          .join(', ')}
+                  </span>
+                  <progress aria-hidden="true" value={u.decided} max={u.total} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <div className="tabs" role="group" aria-label="Choose what to go through">
         {TABS.map(([id, label]) => (
           <button
@@ -103,6 +147,24 @@ export function Pick({ provider, library, playlists, onLibrary, onPlaylists, onO
           ' Apple often blocks apps from deleting. If that happens, Musinder makes a playlist that lets you finish the job in Apple Music.'}
       </p>
 
+      <label className="order">
+        Order
+        <select
+          value={order}
+          onChange={(e) => {
+            const o = e.target.value as Order;
+            setOrder(o);
+            localStorage.setItem(ORDER, o);
+          }}
+        >
+          {ORDERS.map(([o, label]) => (
+            <option key={o} value={o}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </label>
+
       {error && (
         <div className="notice bad" role="alert">
           {error}{' '}
@@ -122,8 +184,8 @@ export function Pick({ provider, library, playlists, onLibrary, onPlaylists, onO
       {!missing && tab === 'library' && (
         <button
           className="everything"
-          disabled={!library!.length}
-          onClick={() => onOpen({ kind: 'library', id: 'all', name: provider.libraryName }, library!)}
+          disabled={!library!.length || opening !== ''}
+          onClick={() => open({ kind: 'library', id: 'all', name: provider.libraryName })}
         >
           <span className="mosaic" aria-hidden="true">
             {[...new Set(library!.map((t) => t.art))].slice(0, 12).map((a, i) => (
@@ -135,6 +197,21 @@ export function Pick({ provider, library, playlists, onLibrary, onPlaylists, onO
             <span>Your place is saved, so you can stop any time.</span>
           </span>
         </button>
+      )}
+
+      {!missing && tab === 'library' && repeats.length > 0 && (
+        <ul className="rows">
+          <li>
+            <button disabled={opening !== ''} onClick={() => open({ kind: 'library', id: 'repeats', name: 'Possible repeats' })}>
+              <Art src={repeats[0]!.art} />
+              <span className="row-text">
+                <strong>Possible repeats</strong>
+                <span>{songs(repeats.length)} that look saved more than once</span>
+              </span>
+              <Icon name="right" />
+            </button>
+          </li>
+        </ul>
       )}
 
       {!missing && tab !== 'library' && (
@@ -157,17 +234,13 @@ export function Pick({ provider, library, playlists, onLibrary, onPlaylists, onO
               <li key={r.id}>
                 <button
                   disabled={!r.editable || opening !== ''}
-                  onClick={() =>
-                    tab === 'playlist'
-                      ? openPlaylist(r)
-                      : onOpen({ kind: tab, id: r.id, name: r.name }, inScope(library!, { kind: tab, id: r.id, name: r.name } as Scope))
-                  }
+                  onClick={() => open({ kind: tab, id: r.id, name: r.name })}
                 >
                   <Art src={r.art} />
                   <span className="row-text">
                     <strong>{r.name}</strong>
                     <span>
-                      {opening === r.id
+                      {opening === `${tab}.${r.id}`
                         ? 'Opening'
                         : !r.editable
                           ? "Someone else's playlist, so it can't be edited"

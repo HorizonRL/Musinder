@@ -13,6 +13,8 @@ export interface Track {
   positions?: number[];
   /** Apple Music only: the id in the public catalog, used to find a preview. */
   catalogId?: string;
+  /** Extra line on the card, such as which copy of a repeated song this is. */
+  note?: string;
 }
 
 export interface Playlist {
@@ -25,7 +27,7 @@ export interface Playlist {
 
 export type Scope =
   | { kind: 'playlist'; id: string; name: string }
-  | { kind: 'library'; id: 'all'; name: string }
+  | { kind: 'library'; id: 'all' | 'repeats'; name: string }
   | { kind: 'artist'; id: string; name: string }
   | { kind: 'album'; id: string; name: string };
 

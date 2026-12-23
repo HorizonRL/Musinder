@@ -69,7 +69,7 @@ test('keyboard, saved place, rescue, remove and put back', async ({ page }) => {
 
   await page.reload();
   await button(page, 'Artists').click();
-  await button(page, /Marlow Tide/).click();
+  await button(page, 'Marlow Tide 4 songs').click();
   await expect(page.getByText('1 left')).toBeVisible();
 
   await button(page, 'Review 2 cut').click();
@@ -170,4 +170,43 @@ test('Apple Music: when deletion is refused, the cuts go into a playlist', async
   await button(page, 'Make the playlist').click();
   await expect(page.getByRole('heading', { name: /Musinder: to delete/ })).toBeVisible();
   expect(s.created[0]!.relationships.tracks.data).toEqual([{ id: 'i.1', type: 'library-songs' }]);
+});
+
+test('cut everything by one artist, undo it in one step', async ({ page }) => {
+  await demo(page);
+  await button(page, 'Everything').click();
+  await button(page, /^Go through all/).click();
+  const n = parseInt((await page.getByText(/^\d+ left by/).textContent())!);
+  expect(n).toBeGreaterThan(1);
+  await button(page, 'Cut all').click();
+  await expect(button(page, `Review ${n} cut`)).toBeEnabled();
+  await button(page, 'Undo last swipe').click();
+  await expect(button(page, 'Review 0 cut')).toBeDisabled();
+});
+
+test('an unfinished list is offered again until its cuts are removed', async ({ page }) => {
+  await demo(page);
+  await button(page, 'Albums').click();
+  await button(page, /Side C/).click();
+  for (const k of ['ArrowLeft', 'ArrowRight', 'ArrowRight']) await page.keyboard.press(k);
+  await expect(page.getByText("That's every song.")).toBeVisible();
+  await page.reload();
+  await button(page, /Side C 1 song waiting to be removed/).click();
+  await button(page, 'Review 1 song').click();
+  await button(page, 'Remove 1 song').click();
+  await button(page, 'Clean up something else').click();
+  await expect(page.getByRole('heading', { name: 'What are we cleaning up?' })).toBeVisible();
+  await expect(page.getByText('Pick up where you left off')).toBeHidden();
+});
+
+test('repeats come up side by side, and the chosen order is remembered', async ({ page }) => {
+  await demo(page);
+  await page.getByLabel('Order').selectOption('oldest');
+  await page.reload();
+  await expect(page.getByLabel('Order')).toHaveValue('oldest');
+  await button(page, 'Everything').click();
+  await button(page, /Possible repeats/).click();
+  await expect(page.getByTestId('card').getByText('Copy 1 of 2')).toBeVisible();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByTestId('card').getByText('Copy 2 of 2')).toBeVisible();
 });

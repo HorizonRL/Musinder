@@ -11,6 +11,13 @@ Clean up your Spotify or Apple Music library one swipe at a time. Swipe right to
 
 Swipes are only marked at first. Nothing is removed until you confirm on the review screen. Your place in each list is saved in the browser. Spotify removals can be put back right after they are made.
 
+For big libraries:
+
+- **Pick up where you left off** lists unfinished lists and cuts you haven't confirmed yet.
+- **Cut all / Keep all** settles every remaining song by the current artist. One undo takes it back.
+- **Order** starts with the oldest or newest songs, or shuffles them.
+- **Possible repeats** (under Everything) puts songs saved more than once side by side. Remasters count as the same song; live versions and remixes don't.
+
 On a keyboard: `←` cut, `→` keep, `↑` undo.
 
 ## Run it
