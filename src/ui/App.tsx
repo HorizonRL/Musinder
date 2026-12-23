@@ -1,0 +1,198 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { withoutTracks } from '../core/group';
+import { loadDecisions, saveDecisions, split, type Decisions } from '../core/session';
+import type { Playlist, Provider, RemoveResult, Scope, ServiceId, Track } from '../core/types';
+import { connectApple } from '../providers/apple';
+import { appleToken, spotifyClientId } from '../providers/config';
+import { createDemo } from '../providers/demo';
+import { createSpotify } from '../providers/spotify';
+import { finishSpotifyLogin, hasSpotifyTokens, startSpotifyLogin } from '../providers/spotifyAuth';
+import { Connect } from './Connect';
+import { Pick } from './Pick';
+import { Review } from './Review';
+import { Setup } from './Setup';
+import { Swipe } from './Swipe';
+
+const SERVICE = 'musinder.service';
+
+export type View = 'connect' | 'pick' | 'swipe' | 'review';
+export interface Deck {
+  scope: Scope;
+  tracks: Track[];
+}
+export interface Outcome extends RemoveResult {
+  before: Track[];
+}
+
+const viewFromHash = (): View => {
+  const h = location.hash.slice(2);
+  return h === 'pick' || h === 'swipe' || h === 'review' ? h : 'connect';
+};
+export const go = (v: View) => {
+  location.hash = v === 'connect' ? '' : `/${v}`;
+};
+
+const deckKey = (p: Provider, s: Scope) => `musinder.deck.${p.id}.${p.account}.${s.kind}.${s.id}`;
+
+// Runs once per page load, because the code Spotify sends back can only be used once.
+let resumed: Promise<Provider | null> | null = null;
+const resume = () =>
+  (resumed ??= (async () => {
+    if (await finishSpotifyLogin()) localStorage.setItem(SERVICE, 'spotify');
+    const last = localStorage.getItem(SERVICE);
+    if (last === 'spotify' && hasSpotifyTokens()) return createSpotify();
+    if (last === 'apple' && appleToken()) return connectApple(true);
+    if (last === 'demo') return createDemo();
+    return null;
+  })());
+
+export function App() {
+  const [view, setView] = useState<View>(viewFromHash);
+  const [provider, setProvider] = useState<Provider | null>(null);
+  const [starting, setStarting] = useState(true);
+  const [error, setError] = useState('');
+  const [setup, setSetup] = useState<'spotify' | 'apple' | null>(null);
+  const [library, setLibrary] = useState<Track[] | null>(null);
+  const [playlists, setPlaylists] = useState<Playlist[] | null>(null);
+  const [deck, setDeck] = useState<Deck | null>(null);
+  const [decisions, setDecisions] = useState<Decisions>([]);
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const main = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const on = () => setView(viewFromHash());
+    addEventListener('hashchange', on);
+    return () => removeEventListener('hashchange', on);
+  }, []);
+
+  const enter = useCallback((p: Provider) => {
+    localStorage.setItem(SERVICE, p.id);
+    setProvider(p);
+    setLibrary(null);
+    setPlaylists(null);
+    setDeck(null);
+    setError('');
+    go('pick');
+  }, []);
+
+  useEffect(() => {
+    resume()
+      .then((p) => p && enter(p))
+      .catch((e: Error) => setError(e.message))
+      .finally(() => setStarting(false));
+  }, [enter]);
+
+  // A reload or a stale link can point at a screen whose data is gone.
+  const shown: View = !provider ? 'connect' : (view === 'swipe' || view === 'review') && !deck ? 'pick' : view;
+
+  useEffect(() => {
+    scrollTo(0, 0);
+    main.current?.focus({ preventScroll: true });
+    if (shown !== 'review') setOutcome(null);
+  }, [shown]);
+
+  async function connect(id: ServiceId) {
+    setError('');
+    if (id === 'demo') return enter(createDemo());
+    if (id === 'spotify' && !spotifyClientId()) return setSetup('spotify');
+    if (id === 'apple' && !appleToken()) return setSetup('apple');
+    setStarting(true);
+    try {
+      if (id === 'spotify') await startSpotifyLogin();
+      else {
+        const p = await connectApple();
+        if (p) enter(p);
+        setStarting(false);
+      }
+    } catch (e) {
+      setError((e as Error).message || 'Sign-in did not finish. Try again.');
+      setStarting(false);
+    }
+  }
+
+  async function leave() {
+    localStorage.removeItem(SERVICE);
+    try {
+      await provider?.signOut();
+    } finally {
+      setProvider(null);
+      go('connect');
+    }
+  }
+
+  function update(d: Decisions, target = deck) {
+    setDecisions(d);
+    if (provider && target) saveDecisions(deckKey(provider, target.scope), d);
+  }
+
+  function open(scope: Scope, tracks: Track[]) {
+    const known = new Set(tracks.map((t) => t.id));
+    setDeck({ scope, tracks });
+    setDecisions(loadDecisions(deckKey(provider!, scope)).filter(([id]) => known.has(id)));
+    setOutcome(null);
+    go('swipe');
+  }
+
+  function applied(result: RemoveResult) {
+    if (!deck) return;
+    setOutcome({ ...result, before: deck.tracks });
+    if (!result.removed.length) return;
+    const gone = new Set(result.removed.map((t) => t.id));
+    setDeck({ ...deck, tracks: withoutTracks(deck.tracks, result.removed) });
+    update(decisions.filter(([id]) => !gone.has(id)));
+    if (deck.scope.kind === 'playlist') setPlaylists(null);
+    else setLibrary((l) => l && withoutTracks(l, result.removed));
+  }
+
+  function restored() {
+    if (!deck || !outcome) return;
+    setDeck({ ...deck, tracks: outcome.before });
+    setPlaylists(null);
+    setLibrary(null);
+    setOutcome(null);
+    go('swipe');
+  }
+
+  return (
+    <div className={`app view-${shown}`} ref={main} tabIndex={-1}>
+      {shown === 'connect' && <Connect busy={starting} error={error} onConnect={connect} onSetup={setSetup} />}
+      {shown === 'pick' && provider && (
+        <Pick
+          provider={provider}
+          library={library}
+          playlists={playlists}
+          onLibrary={setLibrary}
+          onPlaylists={setPlaylists}
+          onOpen={open}
+          onLeave={leave}
+        />
+      )}
+      {shown === 'swipe' && provider && deck && (
+        <Swipe key={deckKey(provider, deck.scope)} provider={provider} deck={deck} decisions={decisions} onChange={update} />
+      )}
+      {shown === 'review' && provider && deck && (
+        <Review
+          provider={provider}
+          deck={deck}
+          decisions={decisions}
+          outcome={outcome}
+          removed={split(deck.tracks, decisions).removed}
+          onChange={update}
+          onApplied={applied}
+          onRestored={restored}
+        />
+      )}
+      {setup && (
+        <Setup
+          service={setup}
+          onClose={() => setSetup(null)}
+          onSaved={() => {
+            const s = setup;
+            setSetup(null);
+            void connect(s);
+          }}
+        />
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,52 @@
+import type { ServiceId } from '../core/types';
+import { demoTracks } from '../providers/demo';
+
+const fan = ['Side C', 'Pick Your Own', 'Low Season'].map((n) => demoTracks.find((t) => t.album.name === n)!.art);
+
+interface Props {
+  busy: boolean;
+  error: string;
+  onConnect(id: ServiceId): void;
+  onSetup(s: 'spotify' | 'apple'): void;
+}
+
+export const Connect = ({ busy, error, onConnect, onSetup }: Props) => (
+  <main className="connect">
+    <div className="fan" aria-hidden="true">
+      {fan.map((src) => (
+        <img key={src} src={src} alt="" />
+      ))}
+    </div>
+    <div className="connect-text">
+      <p className="wordmark">Musinder</p>
+      <h1>Keep it or cut it.</h1>
+      <p className="lede">Go through your music one song at a time. Swipe right to keep it, left to remove it.</p>
+      {error && (
+        <p className="notice bad" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="connect-actions">
+        <button className="btn solid" disabled={busy} onClick={() => onConnect('spotify')}>
+          Connect Spotify
+        </button>
+        <button className="btn solid" disabled={busy} onClick={() => onConnect('apple')}>
+          Connect Apple Music
+        </button>
+        <button className="btn" disabled={busy} onClick={() => onConnect('demo')}>
+          Try it with demo songs
+        </button>
+      </div>
+      <p className="fine">
+        Your sign-in stays in this browser. Connection settings:{' '}
+        <button className="link" onClick={() => onSetup('spotify')}>
+          Spotify
+        </button>
+        ,{' '}
+        <button className="link" onClick={() => onSetup('apple')}>
+          Apple Music
+        </button>
+      </p>
+    </div>
+  </main>
+);

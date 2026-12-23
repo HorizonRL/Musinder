@@ -1,0 +1,23 @@
+import { defineConfig, devices } from '@playwright/test';
+
+// Uses a browser that is already installed: Edge on Windows, Chrome elsewhere.
+const channel = process.env.PW_CHANNEL ?? (process.platform === 'win32' ? 'msedge' : 'chrome');
+
+const port = Number(process.env.PW_PORT ?? 4173);
+
+export default defineConfig({
+  testDir: 'e2e',
+  timeout: 20_000,
+  fullyParallel: true,
+  workers: 3,
+  use: { baseURL: `http://127.0.0.1:${port}`, channel, actionTimeout: 5_000, trace: 'retain-on-failure' },
+  projects: [
+    { name: 'desktop', use: { viewport: { width: 1280, height: 800 } } },
+    { name: 'phone', use: { ...devices['Pixel 7'], channel } },
+  ],
+  webServer: {
+    command: `npx vite preview --port ${port}`,
+    url: `http://127.0.0.1:${port}`,
+    reuseExistingServer: false,
+  },
+});
