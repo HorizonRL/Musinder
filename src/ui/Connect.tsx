@@ -1,4 +1,5 @@
 import type { ServiceId } from '../core/types';
+import { isExtension } from '../providers/appleWeb';
 import { demoTracks } from '../providers/demo';
 
 const fan = ['Side C', 'Pick Your Own', 'Low Season'].map((n) => demoTracks.find((t) => t.album.name === n)!.art);
@@ -27,9 +28,11 @@ export const Connect = ({ busy, error, onConnect, onSetup }: Props) => (
         </p>
       )}
       <div className="connect-actions">
-        <button className="btn solid" disabled={busy} onClick={() => onConnect('spotify')}>
-          Connect Spotify
-        </button>
+        {!isExtension && (
+          <button className="btn solid" disabled={busy} onClick={() => onConnect('spotify')}>
+            Connect Spotify
+          </button>
+        )}
         <button className="btn solid" disabled={busy} onClick={() => onConnect('apple')}>
           Connect Apple Music
         </button>
@@ -37,6 +40,11 @@ export const Connect = ({ busy, error, onConnect, onSetup }: Props) => (
           Try it with demo songs
         </button>
       </div>
+      {isExtension ? (
+        <p className="fine">
+          Musinder works through your own Apple Music tab, so keep that tab open. Your sign-in never leaves it.
+        </p>
+      ) : (
       <p className="fine">
         Your sign-in stays in this browser. Connection settings:{' '}
         <button className="link" onClick={() => onSetup('spotify')}>
@@ -47,6 +55,7 @@ export const Connect = ({ busy, error, onConnect, onSetup }: Props) => (
           Apple Music
         </button>
       </p>
+      )}
     </div>
   </main>
 );

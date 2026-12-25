@@ -48,6 +48,10 @@ export interface Provider {
   libraryName: string;
   /** Separates saved progress between accounts. */
   account: string;
+  /** Shown while choosing a list. */
+  pickNote?: string;
+  /** A side effect of removing songs from the whole library. */
+  libraryNote?: string;
   playlists(): Promise<Playlist[]>;
   playlistTracks(id: string, onProgress?: Progress): Promise<Track[]>;
   library(onProgress?: Progress): Promise<Track[]>;

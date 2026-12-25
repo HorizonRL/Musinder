@@ -18,10 +18,14 @@ jobs:
   browser:
     runs-on: ubuntu-latest
     strategy:
-      matrix: { project: [desktop, phone] }
+      matrix: { project: [desktop, phone, extension] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm }
       - run: npm ci
-      - run: npm run e2e -- --project=${{ matrix.project }}
+      # Chrome no longer loads unpacked extensions from the command line; Chromium does.
+      - if: matrix.project == 'extension'
+        run: npx playwright install chromium
+      - env: { PW_EXT_CHANNEL: chromium }
+        run: npm run e2e -- --project=${{ matrix.project }}

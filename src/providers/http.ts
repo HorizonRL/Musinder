@@ -9,13 +9,20 @@ export const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 const MAX_WAIT_S = 30;
 
 /** Fetch that waits out short rate limits and retries server errors on repeatable requests. */
-export async function send(url: string, init: RequestInit = {}, wait = sleep): Promise<Response> {
-  const repeatable = (init.method ?? 'GET') !== 'POST';
+export const send = (url: string, init: RequestInit = {}, wait = sleep): Promise<Response> =>
+  retrying(() => fetch(url, init), init.method, wait);
+
+export async function retrying<T extends { status: number; headers?: Headers }>(
+  run: () => Promise<T>,
+  method = 'GET',
+  wait = sleep,
+): Promise<T> {
+  const repeatable = method !== 'POST';
   for (let attempt = 0; ; attempt++) {
-    const res = await fetch(url, init);
-    if (res.ok || attempt >= 4) return res;
+    const res = await run();
+    if (res.status < 400 || attempt >= 4) return res;
     if (res.status === 429) {
-      const s = Number(res.headers.get('Retry-After')) || 2 ** attempt;
+      const s = Number(res.headers?.get('Retry-After')) || 2 ** attempt;
       if (s > MAX_WAIT_S) return res;
       await wait(s * 1000);
     } else if (res.status >= 500 && repeatable && attempt < 2) {

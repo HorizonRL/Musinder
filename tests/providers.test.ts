@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Scope, Track } from '../src/core/types';
-import { createApple } from '../src/providers/apple';
+import { createApple, directRequest } from '../src/providers/apple';
 import { pool, send } from '../src/providers/http';
 import { positionRuns } from '../src/providers/spotify';
 
@@ -46,7 +46,7 @@ it('putting songs back recreates the original playlist, repeats included', () =>
 });
 
 describe('apple', () => {
-  const api = createApple('dev', 'user', () => {});
+  const api = createApple(directRequest('dev', 'user'), () => {});
   it('reports a refusal as unsupported after one attempt', async () => {
     const f = vi.fn().mockResolvedValue(json({}, 401));
     vi.stubGlobal('fetch', f);
@@ -56,6 +56,24 @@ describe('apple', () => {
   it('removes when Apple allows it', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 204 })));
     expect((await api.remove(lib, [track('i.1'), track('i.2')])).removed).toHaveLength(2);
+  });
+  it('through the web player: already-gone songs count, a lost session is not "unsupported"', async () => {
+    const replies = [204, 404, 401];
+    const web = createApple(async () => ({ status: replies.shift()!, data: null }), () => {}, true);
+    const r = await web.remove(lib, [track('i.1'), track('i.2'), track('i.3')]);
+    expect(r.removed).toHaveLength(2);
+    expect(r.unsupported).toBeUndefined();
+    expect(r.message).toMatch(/signed out/);
+  });
+  it('never tries to edit a playlist Apple has locked', async () => {
+    const calls: string[] = [];
+    const web = createApple(async (_p, method = 'GET') => {
+      calls.push(method);
+      return { status: 200, data: { data: [{ id: 'p.1', attributes: { name: 'L', canEdit: false } }], meta: { total: 1 } } };
+    }, () => {}, true);
+    await web.playlists();
+    expect(await web.remove({ kind: 'playlist', id: 'p.1', name: 'L' }, [track('i.1')])).toMatchObject({ unsupported: true });
+    expect(calls).toEqual(['GET']);
   });
   it('makes a cleaned copy in the original order', async () => {
     const f = vi.fn(async (_u: string, _i: RequestInit) => json({ data: [{ id: 'p.new' }] }, 201));

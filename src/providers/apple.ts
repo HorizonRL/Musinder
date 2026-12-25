@@ -1,7 +1,7 @@
 import { mergeRepeats } from '../core/group';
 import type { Progress, Provider, RemoveResult, Track } from '../core/types';
 import { appleToken } from './config';
-import { ApiError, chunk, pool, send } from './http';
+import { ApiError, chunk, pool, retrying } from './http';
 
 const API = 'https://api.music.apple.com';
 const SCRIPT = 'https://js-cdn.music.apple.com/musickit/v3/musickit.js';
@@ -40,12 +40,19 @@ export async function connectApple(silent = false): Promise<Provider | null> {
     if (silent) return null;
     await music.authorize();
   }
-  return createApple(appleToken(), music.musicUserToken, () => music.unauthorize());
+  return createApple(directRequest(appleToken(), music.musicUserToken), () => music.unauthorize());
 }
 
-export function createApple(devToken: string, userToken: string, signOut: () => void | Promise<void>): Provider {
-  const raw = (path: string, method = 'GET', body?: unknown) =>
-    send(API + path, {
+export interface AppleReply {
+  status: number;
+  data: any;
+}
+export type AppleRequest = (path: string, method?: string, body?: unknown) => Promise<AppleReply>;
+
+/** Requests signed with your own developer token. */
+export function directRequest(devToken: string, userToken: string): AppleRequest {
+  return async (path, method = 'GET', body) => {
+    const res = await fetch(API + path, {
       method,
       headers: {
         Authorization: `Bearer ${devToken}`,
@@ -54,19 +61,29 @@ export function createApple(devToken: string, userToken: string, signOut: () => 
       },
       body: body ? JSON.stringify(body) : undefined,
     });
+    const text = await res.text();
+    return { status: res.status, data: text ? JSON.parse(text) : null };
+  };
+}
+
+/** `web` means requests go through Apple's own web player, which is allowed to remove songs. */
+export function createApple(request: AppleRequest, signOut: () => void | Promise<void>, web = false): Provider {
+  const raw: AppleRequest = (path, method = 'GET', body) => retrying(() => request(path, method, body), method);
+  const locked = new Set<string>();
 
   async function call(path: string, method = 'GET', body?: unknown): Promise<any> {
     const res = await raw(path, method, body);
-    if (!res.ok) {
+    if (res.status < 200 || res.status > 299) {
       throw new ApiError(
         res.status,
         res.status === 401 || res.status === 403
-          ? 'Apple Music refused the request. Your sign-in or developer token may have expired.'
+          ? web
+            ? 'Apple Music refused the request. Check that you are still signed in on the Apple Music tab.'
+            : 'Apple Music refused the request. Your sign-in or developer token may have expired.'
           : `Apple Music returned an error (${res.status}).`,
       );
     }
-    const text = await res.text();
-    return text ? JSON.parse(text) : null;
+    return res.data;
   }
 
   async function allPages(path: string, extra = '', onProgress?: Progress): Promise<any[]> {
@@ -107,9 +124,15 @@ export function createApple(devToken: string, userToken: string, signOut: () => 
     name: 'Apple Music',
     libraryName: 'Library',
     account: 'me',
+    pickNote: web
+      ? undefined
+      : 'Apple often blocks apps from deleting. If that happens, Musinder makes a playlist that lets you finish the job in Apple Music.',
+    libraryNote: 'Apple also takes them out of every playlist they are in.',
 
     async playlists() {
-      return (await allPages('/v1/me/library/playlists')).map((p) => ({
+      const rows = await allPages('/v1/me/library/playlists');
+      for (const p of rows) if (p.attributes?.canEdit === false) locked.add(p.id);
+      return rows.map((p) => ({
         id: p.id,
         name: p.attributes?.name ?? 'Untitled playlist',
         art: artwork(p.attributes?.artwork),
@@ -128,20 +151,39 @@ export function createApple(devToken: string, userToken: string, signOut: () => 
     },
 
     /**
-     * Apple does not document any way to delete. The requests below exist but are commonly refused for
-     * third-party apps, so the first refusal is treated as "unsupported" and the UI offers fallback().
+     * Apple does not document any way to delete. These are the requests its web player makes. They are commonly
+     * refused for apps with their own developer token, and for playlists Apple marks as not editable. The first
+     * refusal is treated as "unsupported" and the UI offers fallback().
      */
     async remove(scope, tracks, onProgress): Promise<RemoveResult> {
       const removed: Track[] = [];
+      if (scope.kind === 'playlist' && locked.has(scope.id)) return { removed, failed: tracks, unsupported: true };
       for (const t of tracks) {
         const id = encodeURIComponent(t.id);
         const path =
           scope.kind === 'playlist'
             ? `/v1/me/library/playlists/${scope.id}/tracks?ids[library-songs]=${id}&mode=all`
             : `/v1/me/library/songs/${id}`;
-        const status = await raw(path, 'DELETE').then((r) => (r.ok ? 0 : r.status), () => -1);
-        if (status !== 0) {
+        let lost = '';
+        const status = await raw(path, 'DELETE').then(
+          (r) => r.status,
+          (e: Error) => {
+            lost = e.message;
+            return 0;
+          },
+        );
+        // In the web player, 404 means the song is already gone.
+        if (!(status >= 200 && status < 300) && !(web && status === 404)) {
           const failed = tracks.slice(removed.length);
+          if (web && status !== 403 && status !== 405)
+            return {
+              removed,
+              failed,
+              message:
+                status === 401
+                  ? 'You were signed out of Apple Music. Sign in on its tab, then try again.'
+                  : lost || `Apple Music had a problem${status ? ` (${status})` : ''}. Try again in a minute.`,
+            };
           return removed.length === 0
             ? { removed, failed, unsupported: true }
             : { removed, failed, message: 'Apple Music stopped accepting removals partway through.' };

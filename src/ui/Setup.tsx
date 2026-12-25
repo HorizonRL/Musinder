@@ -37,6 +37,11 @@ export function Setup({ service, onClose, onSaved }: { service: 'spotify' | 'app
             <li>Copy the app's Client ID and paste it here.</li>
           </ol>
         ) : (
+          <>
+          <p>
+            For your own use, the free Musinder browser extension is the better choice. It needs no developer account. The
+            README explains how to add it.
+          </p>
           <ol>
             <li>With a paid Apple Developer account, create a MusicKit key and download its .p8 file.</li>
             <li>
@@ -44,6 +49,7 @@ export function Setup({ service, onClose, onSaved }: { service: 'spotify' | 'app
             </li>
             <li>Paste the token it prints here. Never paste the .p8 file itself.</li>
           </ol>
+          </>
         )}
         <label>
           {spotify ? 'Client ID' : 'Developer token'}

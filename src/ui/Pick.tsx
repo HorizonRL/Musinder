@@ -143,8 +143,8 @@ export function Pick({ provider, library, playlists, unfinished, onLibrary, onPl
         {tab === 'playlist'
           ? `Songs you cut leave the playlist and stay in your ${provider.libraryName}.`
           : `Songs you cut are removed from your ${provider.libraryName}.`}
-        {provider.id === 'apple' &&
-          ' Apple often blocks apps from deleting. If that happens, Musinder makes a playlist that lets you finish the job in Apple Music.'}
+        {tab !== 'playlist' && provider.libraryNote && ` ${provider.libraryNote}`}
+        {provider.pickNote && ` ${provider.pickNote}`}
       </p>
 
       <label className="order">

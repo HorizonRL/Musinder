@@ -143,7 +143,14 @@ export function Review({ provider, deck, decisions, removed, outcome, onChange, 
       <h1>{removed.length ? `Remove ${songs(removed.length)}?` : 'Nothing to remove.'}</h1>
       <p className="explain">
         {removed.length
-          ? `These will leave ${from}. Changed your mind about one? Keep it.`
+          ? [
+              `These will leave ${from}.`,
+              !playlist && provider.libraryNote,
+              !provider.restore && "Musinder can't put them back afterwards.",
+              'Changed your mind about one? Keep it.',
+            ]
+              .filter(Boolean)
+              .join(' ')
           : 'Songs you swipe left on will show up here.'}
       </p>
       {outcome?.message && <p className="notice bad" role="alert">{outcome.message}</p>}

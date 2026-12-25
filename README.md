@@ -39,9 +39,24 @@ A new Spotify app only works for its owner and up to five people added under Use
 
 "Library" means Liked Songs. Artists and albums are built from Liked Songs. Saved albums, podcasts and local files are not included.
 
-## Connect Apple Music
+## Apple Music for your own use (free)
 
-This needs a paid Apple Developer account.
+The browser extension needs no developer account. It works in Edge and Chrome on a computer.
+
+1. Run `npm install`, then `npm run build:extension`.
+2. Open `edge://extensions` or `chrome://extensions` and turn on **Developer mode**.
+3. Press **Load unpacked** and choose the `dist-extension` folder.
+4. Sign in at https://music.apple.com, then press the Musinder button in the toolbar.
+
+Musinder asks your open Apple Music tab to make each request, using the same requests Apple's web player makes when you remove a song there. The extension can only reach music.apple.com, and never sees your sign-in.
+
+- Removing a song from the library also takes it out of every playlist, and Musinder can't put it back.
+- Playlists Apple marks as not editable get a cleaned copy instead.
+- Apple doesn't document or support this route. It may stop working if the web player changes.
+
+## Apple Music with a developer account
+
+This is for hosting Musinder as a website. It needs a paid Apple Developer account, and Apple usually refuses removals.
 
 1. Create a MusicKit key and download its `.p8` file. Keep that file private.
 2. Run `npm run apple-token -- path/to/key.p8 KEY_ID TEAM_ID`.

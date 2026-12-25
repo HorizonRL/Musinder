@@ -11,6 +11,7 @@ import {
 } from '../core/session';
 import type { Playlist, Provider, RemoveResult, Scope, ServiceId, Track } from '../core/types';
 import { connectApple } from '../providers/apple';
+import { connectAppleWeb, isExtension } from '../providers/appleWeb';
 import { appleToken, spotifyClientId } from '../providers/config';
 import { createDemo } from '../providers/demo';
 import { createSpotify } from '../providers/spotify';
@@ -51,6 +52,7 @@ const resume = () =>
     if (await finishSpotifyLogin()) localStorage.setItem(SERVICE, 'spotify');
     const last = localStorage.getItem(SERVICE);
     if (last === 'spotify' && hasSpotifyTokens()) return createSpotify();
+    if (last === 'apple' && isExtension) return connectAppleWeb(true);
     if (last === 'apple' && appleToken()) return connectApple(true);
     if (last === 'demo') return createDemo();
     return null;
@@ -105,12 +107,12 @@ export function App() {
     setError('');
     if (id === 'demo') return enter(createDemo());
     if (id === 'spotify' && !spotifyClientId()) return setSetup('spotify');
-    if (id === 'apple' && !appleToken()) return setSetup('apple');
+    if (id === 'apple' && !isExtension && !appleToken()) return setSetup('apple');
     setStarting(true);
     try {
       if (id === 'spotify') await startSpotifyLogin();
       else {
-        const p = await connectApple();
+        const p = await (isExtension ? connectAppleWeb() : connectApple());
         if (p) enter(p);
         setStarting(false);
       }

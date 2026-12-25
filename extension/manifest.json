@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "Musinder",
+  "version": "0.2.0",
+  "description": "Swipe through your Apple Music library and cut what you don't want.",
+  "icons": { "192": "icon-192.png", "512": "icon-512.png" },
+  "action": { "default_title": "Open Musinder" },
+  "background": { "service_worker": "background.js" },
+  "permissions": ["scripting"],
+  "host_permissions": ["https://music.apple.com/*"]
+}
