@@ -13,8 +13,9 @@ export default defineConfig({
   use: { baseURL: `http://127.0.0.1:${port}`, channel, actionTimeout: 5_000, trace: 'retain-on-failure' },
   projects: [
     { name: 'extension', testMatch: 'extension.spec.ts' },
-    { name: 'desktop', testIgnore: 'extension.spec.ts', use: { viewport: { width: 1280, height: 800 } } },
-    { name: 'phone', testIgnore: 'extension.spec.ts', use: { ...devices['Pixel 7'], channel } },
+    { name: 'app', testMatch: 'app-window.spec.ts' },
+    { name: 'desktop', testMatch: 'app.spec.ts', use: { viewport: { width: 1280, height: 800 } } },
+    { name: 'phone', testMatch: 'app.spec.ts', use: { ...devices['Pixel 7'], channel } },
   ],
   webServer: {
     command: `npx vite preview --port ${port}`,

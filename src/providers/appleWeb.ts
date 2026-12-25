@@ -1,5 +1,6 @@
 import type { Provider } from '../core/types';
 import { createApple, type AppleReply } from './apple';
+import { pageRequest, pageSignIn, type SignIn } from './applePage';
 import { sleep } from './http';
 
 /**
@@ -14,37 +15,6 @@ declare const chrome: any; // eslint-disable-line @typescript-eslint/no-explicit
 
 const SITE = 'https://music.apple.com/*';
 export const isExtension = import.meta.env.MODE === 'extension';
-
-type SignIn = 'in' | 'out' | 'loading';
-
-// These two run inside Apple's page, so they can't use anything defined outside themselves.
-function pageSignIn(): SignIn {
-  try {
-    const music = (window as any).MusicKit?.getInstance?.(); // eslint-disable-line @typescript-eslint/no-explicit-any
-    return !music?.api ? 'loading' : music.isAuthorized ? 'in' : 'out';
-  } catch {
-    return 'loading';
-  }
-}
-async function pageRequest(path: string, method: string, body: string | null): Promise<AppleReply> {
-  const fetchOptions: RequestInit = { method };
-  if (body) {
-    fetchOptions.body = body;
-    fetchOptions.headers = { 'Content-Type': 'application/json' };
-  }
-  try {
-    const music = (window as any).MusicKit.getInstance(); // eslint-disable-line @typescript-eslint/no-explicit-any
-    // Apple's page reads the method and body from the options themselves; documented MusicKit reads
-    // `fetchOptions`. Each ignores the other's, and a DELETE that loses its method becomes a read.
-    const r = await music.api.music(path, {}, { ...fetchOptions, fetchOptions });
-    // Apple's page puts the status on the reply itself and does not throw for refusals; documented MusicKit
-    // nests it under `response`. With neither, report a failure: never claim an unconfirmed removal worked.
-    return { status: r.status ?? r.response?.status ?? 0, data: r.data ?? null };
-  } catch (e) {
-    // MusicKit attaches the failed response as `data`.
-    return { status: (e as { data?: { status?: number } })?.data?.status ?? 0, data: null };
-  }
-}
 
 async function inPage<T>(tabId: number, func: (...a: never[]) => T | Promise<T>, args: unknown[] = []): Promise<T> {
   const [r] = await chrome.scripting.executeScript({ target: { tabId }, world: 'MAIN', func, args });

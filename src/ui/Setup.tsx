@@ -39,8 +39,8 @@ export function Setup({ service, onClose, onSaved }: { service: 'spotify' | 'app
         ) : (
           <>
           <p>
-            For your own use, the free Musinder browser extension is the better choice. It needs no developer account. The
-            README explains how to add it.
+            For your own use, the free Musinder desktop app is the better choice. It needs no developer account. The README
+            explains how to add it.
           </p>
           <ol>
             <li>With a paid Apple Developer account, create a MusicKit key and download its .p8 file.</li>

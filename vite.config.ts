@@ -7,7 +7,7 @@ const server = { host: '127.0.0.1', port: 5173, strictPort: true };
 
 export default defineConfig(({ mode }) => ({
   base: './',
-  build: { outDir: mode === 'extension' ? 'dist-extension' : 'dist' },
+  build: { outDir: { extension: 'dist-extension', desktop: 'dist-app' }[mode] ?? 'dist' },
   plugins: [
     react(),
     mode === 'extension' && {

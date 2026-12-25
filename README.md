@@ -41,18 +41,32 @@ A new Spotify app only works for its owner and up to five people added under Use
 
 ## Apple Music for your own use (free)
 
-The browser extension needs no developer account. It works in Edge and Chrome on a computer.
+The desktop app needs no developer account. On Windows with Node 24 and Edge, set it up once:
 
-1. Run `npm install`, then `npm run build:extension`.
-2. Open `edge://extensions` or `chrome://extensions` and turn on **Developer mode**.
-3. Press **Load unpacked** and choose the `dist-extension` folder.
-4. Sign in at https://music.apple.com, then press the Musinder button in the toolbar.
+```
+npm install
+npm run app:install
+```
 
-Musinder asks your open Apple Music tab to make each request, using the same requests Apple's web player makes when you remove a song there. The extension can only reach music.apple.com, and never sees your sign-in.
+That puts a **Musinder** icon on your desktop. Open it, sign in to Apple Music the first time, and start swiping. Closing the window quits it. After updating the code, run `npm run app:install` again. On other systems, use `npm run build:app` and then `npm run app` with Chrome installed.
+
+The window has two tabs, Musinder and Apple Music. Musinder asks the Apple Music tab to make each request, using the same requests Apple's web player makes when you remove a song there. Your sign-in stays in that tab's browser profile, in `.musinder` in your user folder.
 
 - Removing a song from the library also takes it out of every playlist, and Musinder can't put it back.
 - Playlists Apple marks as not editable get a cleaned copy instead.
 - Apple doesn't document or support this route. It may stop working if the web player changes.
+
+### On your phone
+
+Press **Use phone**, turn on phone access, and scan the code. The PC does the removing, so keep Musinder open there, with both on the same Wi-Fi. If Windows asks about network access, allow private networks.
+
+- Phone access is off until you turn it on. Turning it off unpairs every phone.
+- The code is the key, so don't share it. The connection is not encrypted, so only use it on a network you trust.
+- Each device keeps its own place in a list.
+
+### As a browser extension
+
+The same thing inside your normal Edge or Chrome, without the phone option: run `npm run build:extension`, open `edge://extensions` or `chrome://extensions`, turn on **Developer mode**, press **Load unpacked** and choose `dist-extension`. Sign in at https://music.apple.com, then press the Musinder button in the toolbar.
 
 ## Apple Music with a developer account
 

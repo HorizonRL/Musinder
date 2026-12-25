@@ -2,7 +2,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { albumsOf, artistsOf, inScope, repeatsOf, sorted, type Order } from '../core/group';
 import type { Unfinished } from '../core/session';
 import type { Playlist, Provider, Scope, Track } from '../core/types';
+import { isDesktop, onPhone } from '../providers/desktop';
 import { Art, Icon } from './icons';
+import { Phone } from './Phone';
 
 const TABS = [
   ['playlist', 'Playlists'],
@@ -40,6 +42,7 @@ export function Pick({ provider, library, playlists, unfinished, onLibrary, onPl
   const [opening, setOpening] = useState('');
   const [error, setError] = useState('');
   const [order, setOrder] = useState<Order>(savedOrder);
+  const [phone, setPhone] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
   const missing = tab === 'playlist' ? !playlists : !library;
@@ -98,10 +101,18 @@ export function Pick({ provider, library, playlists, unfinished, onLibrary, onPl
     <main className="pick">
       <header className="bar">
         <span className="wordmark">Musinder</span>
-        <button className="btn small" onClick={onLeave}>
-          {provider.id === 'demo' ? 'Exit demo' : `Disconnect ${provider.name}`}
-        </button>
+        <span className="row">
+          {isDesktop && !onPhone && (
+            <button className="btn small" onClick={() => setPhone(true)}>
+              Use phone
+            </button>
+          )}
+          <button className="btn small" onClick={onLeave}>
+            {provider.id === 'demo' ? 'Exit demo' : `Disconnect ${provider.name}`}
+          </button>
+        </span>
       </header>
+      {phone && <Phone onClose={() => setPhone(false)} />}
       <h1>What are we cleaning up?</h1>
       {unfinished.length > 0 && (
         <section className="unfinished" aria-labelledby="unfinished-title">

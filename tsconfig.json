@@ -2,7 +2,7 @@
   "compilerOptions": {
     "target": "ES2022", "lib": ["ES2023", "DOM", "DOM.Iterable"], "module": "ESNext",
     "moduleResolution": "bundler", "jsx": "react-jsx", "strict": true, "noUnusedLocals": true,
-    "noUnusedParameters": true, "skipLibCheck": true, "noEmit": true, "types": ["vite/client", "node"]
+    "noUnusedParameters": true, "skipLibCheck": true, "noEmit": true, "allowImportingTsExtensions": true, "types": ["vite/client", "node"]
   },
-  "include": ["src", "tests", "e2e", "playwright.config.ts", "vite.config.ts"]
+  "include": ["src", "desktop", "tests", "e2e", "playwright.config.ts", "vite.config.ts"]
 }

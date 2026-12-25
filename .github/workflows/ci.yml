@@ -19,7 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
-      matrix: { project: [desktop, phone, extension] }
+      matrix: { project: [desktop, phone, extension, app] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

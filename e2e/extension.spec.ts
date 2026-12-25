@@ -2,34 +2,9 @@ import { chromium, expect, test, type BrowserContext } from '@playwright/test';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { PLAYER } from './fakes';
 
-// Loads the real extension next to a stand-in for music.apple.com that behaves like its MusicKit.
-const PLAYER = `<!doctype html><title>Apple Music</title><script>
-  const songs = [1,2,3,4].map(n => ({ id: 'i.'+n, attributes: { name: 'Tune '+n, artistName: 'Someone', albumName: 'Record', durationInMillis: 1 } }));
-  let list = ['i.1','i.2','i.1','i.3'], library = songs.map(s => s.id);
-  window.calls = []; window.state = () => ({ list, library });
-  // As seen on the real site: the method comes straight from the options (fetchOptions is ignored), status sits on the reply, and refusals resolve instead of throwing.
-  const fail = status => ({ status, data: { errors: [{ status: String(status) }] }, errors: [{ status: String(status) }] });
-  const ok = (data, status = 200) => ({ status, data });
-  const rows = ids => ok({ data: ids.map(id => songs.find(s => s.id === id)), meta: { total: ids.length } });
-  const music = { isAuthorized: SIGNED_IN, api: { async music(path, q, { method = 'GET' } = {}) {
-    calls.push(method + ' ' + path);
-    if (method === 'DELETE') {
-      if (window.refuse) return fail(window.refuse);
-      const m = path.match(/^\\/v1\\/me\\/library\\/songs\\/(i\\.\\d)$/);
-      if (m) { library = library.filter(x => x !== m[1]); list = list.filter(x => x !== m[1]); return ok(undefined, 204); }
-      const p = path.match(/^\\/v1\\/me\\/library\\/playlists\\/p\\.mix\\/tracks\\?ids\\[library-songs\\]=(i\\.\\d)&mode=all$/);
-      if (p) { list = list.filter(x => x !== p[1]); return ok(undefined, 204); }
-      return fail(500);
-    }
-    if (path.startsWith('/v1/me/library/playlists/p.mix/tracks')) return rows(list);
-    if (path.startsWith('/v1/me/library/playlists')) return ok({ data: [{ id: 'p.mix', attributes: { name: 'Mix', canEdit: true } }], meta: { total: 1 } });
-    if (path.startsWith('/v1/me/library/songs')) return rows(library);
-    return fail(404);
-  } } };
-  setTimeout(() => { window.MusicKit = { getInstance: () => music }; }, 300);
-</script>`;
-
+// Loads the real extension next to a stand-in for music.apple.com.
 async function start(signedIn: boolean) {
   const dir = resolve('dist-extension');
   const context = await chromium.launchPersistentContext(mkdtempSync(join(tmpdir(), 'musinder-')), {

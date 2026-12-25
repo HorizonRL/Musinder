@@ -1,17 +1,20 @@
 import type { ServiceId } from '../core/types';
 import { isExtension } from '../providers/appleWeb';
+import { isDesktop, onPhone } from '../providers/desktop';
 import { demoTracks } from '../providers/demo';
 
 const fan = ['Side C', 'Pick Your Own', 'Low Season'].map((n) => demoTracks.find((t) => t.album.name === n)!.art);
 
 interface Props {
   busy: boolean;
+  /** The person has to sign in on Apple's page before anything else happens. */
+  waiting: boolean;
   error: string;
   onConnect(id: ServiceId): void;
   onSetup(s: 'spotify' | 'apple'): void;
 }
 
-export const Connect = ({ busy, error, onConnect, onSetup }: Props) => (
+export const Connect = ({ busy, waiting, error, onConnect, onSetup }: Props) => (
   <main className="connect">
     <div className="fan" aria-hidden="true">
       {fan.map((src) => (
@@ -27,20 +30,33 @@ export const Connect = ({ busy, error, onConnect, onSetup }: Props) => (
           {error}
         </p>
       )}
+      {waiting && (
+        <p className="notice" role="status">
+          {onPhone ? 'Sign in to Apple Music on your PC.' : 'Sign in on the Apple Music tab.'} Musinder carries on by itself.
+        </p>
+      )}
       <div className="connect-actions">
-        {!isExtension && (
+        {!isExtension && !isDesktop && (
           <button className="btn solid" disabled={busy} onClick={() => onConnect('spotify')}>
             Connect Spotify
           </button>
         )}
         <button className="btn solid" disabled={busy} onClick={() => onConnect('apple')}>
-          Connect Apple Music
+          {isDesktop ? 'Continue with Apple Music' : 'Connect Apple Music'}
         </button>
         <button className="btn" disabled={busy} onClick={() => onConnect('demo')}>
           Try it with demo songs
         </button>
       </div>
-      {isExtension ? (
+      {isDesktop ? (
+        <p className="fine" role="status">
+          {busy && !waiting
+            ? 'Opening Apple Music'
+            : onPhone
+              ? 'Your PC does the removing, so keep Musinder open there.'
+              : 'You only sign in once. Your sign-in stays with Apple Music and never reaches Musinder.'}
+        </p>
+      ) : isExtension ? (
         <p className="fine">
           Musinder works through your own Apple Music tab, so keep that tab open. Your sign-in never leaves it.
         </p>

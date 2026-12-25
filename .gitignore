@@ -1,6 +1,8 @@
 node_modules
 dist
 dist-extension
+dist-app
+desktop/musinder.ico
 .env
 .env.*
 !.env.example

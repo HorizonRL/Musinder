@@ -12,6 +12,7 @@ import {
 import type { Playlist, Provider, RemoveResult, Scope, ServiceId, Track } from '../core/types';
 import { connectApple } from '../providers/apple';
 import { connectAppleWeb, isExtension } from '../providers/appleWeb';
+import { connectDesktop, isDesktop } from '../providers/desktop';
 import { appleToken, spotifyClientId } from '../providers/config';
 import { createDemo } from '../providers/demo';
 import { createSpotify } from '../providers/spotify';
@@ -49,6 +50,7 @@ const unfinishedKey = (p: Provider) => `musinder.unfinished.${p.id}.${p.account}
 let resumed: Promise<Provider | null> | null = null;
 const resume = () =>
   (resumed ??= (async () => {
+    if (isDesktop && localStorage.getItem(SERVICE) !== 'demo') return connectDesktop(true);
     if (await finishSpotifyLogin()) localStorage.setItem(SERVICE, 'spotify');
     const last = localStorage.getItem(SERVICE);
     if (last === 'spotify' && hasSpotifyTokens()) return createSpotify();
@@ -62,6 +64,7 @@ export function App() {
   const [view, setView] = useState<View>(viewFromHash);
   const [provider, setProvider] = useState<Provider | null>(null);
   const [starting, setStarting] = useState(true);
+  const [waiting, setWaiting] = useState(false);
   const [error, setError] = useState('');
   const [setup, setSetup] = useState<'spotify' | 'apple' | null>(null);
   const [library, setLibrary] = useState<Track[] | null>(null);
@@ -107,18 +110,24 @@ export function App() {
     setError('');
     if (id === 'demo') return enter(createDemo());
     if (id === 'spotify' && !spotifyClientId()) return setSetup('spotify');
-    if (id === 'apple' && !isExtension && !appleToken()) return setSetup('apple');
+    if (id === 'apple' && !isExtension && !isDesktop && !appleToken()) return setSetup('apple');
     setStarting(true);
     try {
       if (id === 'spotify') await startSpotifyLogin();
       else {
-        const p = await (isExtension ? connectAppleWeb() : connectApple());
+        const p = await (isDesktop
+          ? connectDesktop(false, () => setWaiting(true))
+          : isExtension
+            ? connectAppleWeb()
+            : connectApple());
         if (p) enter(p);
         setStarting(false);
       }
     } catch (e) {
       setError((e as Error).message || 'Sign-in did not finish. Try again.');
       setStarting(false);
+    } finally {
+      setWaiting(false);
     }
   }
 
@@ -172,7 +181,7 @@ export function App() {
 
   return (
     <div className={`app view-${shown}`} ref={main} tabIndex={-1}>
-      {shown === 'connect' && <Connect busy={starting} error={error} onConnect={connect} onSetup={setSetup} />}
+      {shown === 'connect' && <Connect busy={starting} waiting={waiting} error={error} onConnect={connect} onSetup={setSetup} />}
       {shown === 'pick' && provider && (
         <Pick
           provider={provider}
