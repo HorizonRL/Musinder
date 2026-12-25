@@ -210,3 +210,16 @@ test('repeats come up side by side, and the chosen order is remembered', async (
   await page.keyboard.press('ArrowRight');
   await expect(page.getByTestId('card').getByText('Copy 2 of 2')).toBeVisible();
 });
+
+test('key presses with no gap between them each decide their own song', async ({ page }) => {
+  await demo(page);
+  await button(page, 'Albums').click();
+  await button(page, /^Pick Your Own/).click();
+  await expect(page.getByTestId('card')).toBeVisible();
+  await page.evaluate(() => {
+    for (const key of ['ArrowRight', 'ArrowLeft', 'ArrowRight']) document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+  });
+  const verdicts = () =>
+    page.evaluate(() => JSON.parse(localStorage.getItem('musinder.deck.demo.demo.album.Pick Your Own') ?? '[]').map((d: string[]) => d[1]));
+  await expect.poll(verdicts).toEqual(['keep', 'remove', 'keep']);
+});

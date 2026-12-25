@@ -18,6 +18,7 @@ jobs:
   browser:
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix: { project: [desktop, phone, extension] }
     steps:
       - uses: actions/checkout@v4

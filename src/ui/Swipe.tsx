@@ -41,29 +41,40 @@ export function Swipe({ provider, deck, decisions, onChange }: Props) {
 
   const { kept, removed, left } = useMemo(() => split(deck.tracks, decisions), [deck.tracks, decisions]);
   const top = left[0];
+  // Input can arrive faster than the screen redraws. Always act on the latest decisions, never on the last
+  // ones drawn, or two quick presses would both land on the same song.
+  const latest = useRef(decisions);
+  latest.current = decisions;
+  const commit = (d: Decisions) => {
+    latest.current = d;
+    onChange(d);
+  };
   const where = deck.scope.kind === 'playlist' ? 'this playlist' : `your ${provider.libraryName}`;
 
   // Within a mixed list, offer to settle everything left by this artist in one go.
   const artist = deck.scope.kind === 'artist' || deck.scope.kind === 'album' || deck.scope.id === 'repeats' ? undefined : top?.artists[0];
   const group = useMemo(() => (artist ? left.filter((t) => t.artists[0]?.id === artist.id) : []), [left, artist?.id]); // eslint-disable-line
   const chooseAll = (v: Verdict) => {
-    setExits((e) => [...e.slice(-3), { key: n.current++, track: top!, verdict: v, x: 0, y: 0 }]);
+    // Already decided by a quicker input, so this list is out of date.
+    if (!top || latest.current !== decisions) return;
+    setExits((e) => [...e.slice(-3), { key: n.current++, track: top, verdict: v, x: 0, y: 0 }]);
     setReturning(undefined);
-    onChange(decideAll(decisions, group.map((t) => t.id), v));
+    commit(decideAll(decisions, group.map((t) => t.id), v));
   };
 
   const choose = (v: Verdict, x = 0, y = 0) => {
-    if (!top) return;
+    const next = split(deck.tracks, latest.current).left[0];
+    if (!next) return;
     navigator.vibrate?.(12);
-    setExits((e) => [...e.slice(-3), { key: n.current++, track: top, verdict: v, x, y }]);
+    setExits((e) => [...e.slice(-3), { key: n.current++, track: next, verdict: v, x, y }]);
     setReturning(undefined);
-    onChange(decide(decisions, top.id, v));
+    commit(decide(latest.current, next.id, v));
   };
   const back = () => {
-    const last = decisions.at(-1);
+    const last = latest.current.at(-1);
     if (!last) return;
     setReturning(last[1]);
-    onChange(undo(decisions));
+    commit(undo(latest.current));
   };
 
   useEffect(() => {

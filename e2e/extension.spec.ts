@@ -56,6 +56,7 @@ test('extension: cut from a playlist, then from the library', async () => {
   await expect(page.getByRole('button', { name: 'Connect Spotify' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Connect Apple Music' }).click();
   await page.getByRole('button', { name: /^Mix/ }).click();
+  await expect(page.getByTestId('card')).toBeVisible();
   await page.keyboard.press('ArrowLeft');
   await page.getByRole('button', { name: 'Review 1 cut' }).click();
   await page.getByRole('button', { name: 'Remove 1 song' }).click();
@@ -65,6 +66,7 @@ test('extension: cut from a playlist, then from the library', async () => {
   await page.getByRole('button', { name: 'Clean up something else' }).click();
   await page.getByRole('button', { name: 'Everything' }).click();
   await page.getByRole('button', { name: /^Go through all 4/ }).click();
+  await expect(page.getByTestId('card')).toBeVisible();
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowLeft');
   await page.getByRole('button', { name: 'Review 1 cut' }).click();
