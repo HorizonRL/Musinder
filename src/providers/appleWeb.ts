@@ -34,8 +34,12 @@ async function pageRequest(path: string, method: string, body: string | null): P
   }
   try {
     const music = (window as any).MusicKit.getInstance(); // eslint-disable-line @typescript-eslint/no-explicit-any
-    const r = await music.api.music(path, {}, { fetchOptions });
-    return { status: r.response?.status ?? 200, data: r.data ?? null };
+    // Apple's page reads the method and body from the options themselves; documented MusicKit reads
+    // `fetchOptions`. Each ignores the other's, and a DELETE that loses its method becomes a read.
+    const r = await music.api.music(path, {}, { ...fetchOptions, fetchOptions });
+    // Apple's page puts the status on the reply itself and does not throw for refusals; documented MusicKit
+    // nests it under `response`. With neither, report a failure: never claim an unconfirmed removal worked.
+    return { status: r.status ?? r.response?.status ?? 0, data: r.data ?? null };
   } catch (e) {
     // MusicKit attaches the failed response as `data`.
     return { status: (e as { data?: { status?: number } })?.data?.status ?? 0, data: null };

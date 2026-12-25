@@ -8,12 +8,14 @@ const PLAYER = `<!doctype html><title>Apple Music</title><script>
   const songs = [1,2,3,4].map(n => ({ id: 'i.'+n, attributes: { name: 'Tune '+n, artistName: 'Someone', albumName: 'Record', durationInMillis: 1 } }));
   let list = ['i.1','i.2','i.1','i.3'], library = songs.map(s => s.id);
   window.calls = []; window.state = () => ({ list, library });
-  const fail = status => Promise.reject({ isMKError: true, data: new Response(null, { status }) });
-  const ok = (data, status = 200) => ({ response: { status }, data });
+  // As seen on the real site: the method comes straight from the options (fetchOptions is ignored), status sits on the reply, and refusals resolve instead of throwing.
+  const fail = status => ({ status, data: { errors: [{ status: String(status) }] }, errors: [{ status: String(status) }] });
+  const ok = (data, status = 200) => ({ status, data });
   const rows = ids => ok({ data: ids.map(id => songs.find(s => s.id === id)), meta: { total: ids.length } });
-  const music = { isAuthorized: SIGNED_IN, api: { async music(path, q, { fetchOptions: { method } }) {
+  const music = { isAuthorized: SIGNED_IN, api: { async music(path, q, { method = 'GET' } = {}) {
     calls.push(method + ' ' + path);
     if (method === 'DELETE') {
+      if (window.refuse) return fail(window.refuse);
       const m = path.match(/^\\/v1\\/me\\/library\\/songs\\/(i\\.\\d)$/);
       if (m) { library = library.filter(x => x !== m[1]); list = list.filter(x => x !== m[1]); return ok(undefined, 204); }
       const p = path.match(/^\\/v1\\/me\\/library\\/playlists\\/p\\.mix\\/tracks\\?ids\\[library-songs\\]=(i\\.\\d)&mode=all$/);
@@ -74,6 +76,21 @@ test('extension: cut from a playlist, then from the library', async () => {
   await page.getByRole('button', { name: 'Remove 1 song' }).click();
   await expect(page.getByRole('heading', { name: /1 song removed from your Library/ })).toBeVisible();
   expect((await state(context)).library).toEqual(['i.1', 'i.3', 'i.4']);
+  await context.close();
+});
+
+test('extension: never reports a refused removal as done', async () => {
+  const { context, page } = await start(true);
+  await page.getByRole('button', { name: 'Connect Apple Music' }).click();
+  await page.getByRole('button', { name: /^Mix/ }).click();
+  await expect(page.getByTestId('card')).toBeVisible();
+  await player(context).evaluate(() => void ((window as unknown as { refuse: number }).refuse = 400));
+  await page.keyboard.press('ArrowLeft');
+  await page.getByRole('button', { name: 'Review 1 cut' }).click();
+  await page.getByRole('button', { name: 'Remove 1 song' }).click();
+  await expect(page.getByText(/Apple Music had a problem \(400\)/)).toBeVisible();
+  await expect(page.getByRole('heading', { name: /1 song removed/ })).toHaveCount(0);
+  expect((await state(context)).list).toHaveLength(4);
   await context.close();
 });
 
