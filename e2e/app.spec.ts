@@ -41,7 +41,7 @@ test('drag left cuts, drag right keeps, a short drag does nothing', async ({ pag
   await button(page, 'Undo last swipe').click();
   await button(page, 'Undo last swipe').click();
   await expect(title(page)).toHaveText(first!);
-  await expect(button(page, 'Review 0 cut')).toBeDisabled();
+  await expect(button(page, /^Review/)).toHaveCount(0);
 });
 
 test('a real touch swipe works', async ({ page, isMobile }) => {
@@ -72,7 +72,7 @@ test('keyboard, saved place, rescue, remove and put back', async ({ page }) => {
   await button(page, 'Marlow Tide 4 songs').click();
   await expect(page.getByText('1 left')).toBeVisible();
 
-  await button(page, 'Review 2 cut').click();
+  await button(page, 'Review 2 cuts').click();
   await button(page, /^Keep /).first().click();
   await button(page, 'Remove 1 song').click();
   await expect(page.getByRole('heading', { name: '1 song removed from your Library.' })).toBeVisible();
@@ -125,8 +125,9 @@ test('Spotify: cut over 40 songs from the whole library, with an expired token',
   s.token = 'expired-elsewhere';
   await button(page, 'Everything').click();
   await button(page, /^Go through all 120 songs/).click();
+  await expect(page.getByTestId('card')).toBeVisible();
   for (let i = 0; i < 45; i++) await page.keyboard.press('ArrowLeft');
-  await button(page, 'Review 45 cut').click();
+  await button(page, 'Review 45 cuts').click();
   await button(page, 'Remove 45 songs').click();
   await expect(page.getByRole('heading', { name: /45 songs removed/ })).toBeVisible();
   expect(s.liked).toHaveLength(75);
@@ -138,6 +139,7 @@ test('Spotify: a failure partway keeps the rest marked for another try', async (
   const s = await spotify(page);
   await button(page, 'Everything').click();
   await button(page, /^Go through all 120 songs/).click();
+  await expect(page.getByTestId('card')).toBeVisible();
   for (let i = 0; i < 45; i++) await page.keyboard.press('ArrowLeft');
   let calls = 0;
   await page.route('https://api.spotify.com/v1/me/library?*', (r) =>
@@ -145,7 +147,7 @@ test('Spotify: a failure partway keeps the rest marked for another try', async (
       ? r.fulfill({ status: 403, headers: { 'access-control-allow-origin': '*' }, body: '{}' })
       : r.fallback(),
   );
-  await button(page, 'Review 45 cut').click();
+  await button(page, 'Review 45 cuts').click();
   await button(page, 'Remove 45 songs').click();
   await expect(page.getByText(/5 songs couldn't be removed/)).toBeVisible();
   expect(s.liked).toHaveLength(80);
@@ -162,6 +164,7 @@ test('Apple Music: when deletion is refused, the cuts go into a playlist', async
   await button(page, 'Save and connect').click();
   await button(page, 'Albums').click();
   await button(page, /Record/).click();
+  await expect(page.getByTestId('card')).toBeVisible();
   await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('ArrowRight');
   await button(page, 'Review 1 cut').click();
@@ -179,20 +182,21 @@ test('cut everything by one artist, undo it in one step', async ({ page }) => {
   const n = parseInt((await page.getByText(/^\d+ left by/).textContent())!);
   expect(n).toBeGreaterThan(1);
   await button(page, 'Cut all').click();
-  await expect(button(page, `Review ${n} cut`)).toBeEnabled();
+  await expect(button(page, `Review ${n} cuts`)).toBeEnabled();
   await button(page, 'Undo last swipe').click();
-  await expect(button(page, 'Review 0 cut')).toBeDisabled();
+  await expect(button(page, /^Review/)).toHaveCount(0);
 });
 
 test('an unfinished list is offered again until its cuts are removed', async ({ page }) => {
   await demo(page);
   await button(page, 'Albums').click();
   await button(page, /Side C/).click();
+  await expect(page.getByTestId('card')).toBeVisible();
   for (const k of ['ArrowLeft', 'ArrowRight', 'ArrowRight']) await page.keyboard.press(k);
   await expect(page.getByText("That's every song.")).toBeVisible();
   await page.reload();
   await button(page, /Side C 1 song waiting to be removed/).click();
-  await button(page, 'Review 1 song').click();
+  await button(page, 'Review 1 cut').click();
   await button(page, 'Remove 1 song').click();
   await button(page, 'Clean up something else').click();
   await expect(page.getByRole('heading', { name: 'What are we cleaning up?' })).toBeVisible();
@@ -222,4 +226,21 @@ test('key presses with no gap between them each decide their own song', async ({
   const verdicts = () =>
     page.evaluate(() => JSON.parse(localStorage.getItem('musinder.deck.demo.demo.album.Pick Your Own') ?? '[]').map((d: string[]) => d[1]));
   await expect.poll(verdicts).toEqual(['keep', 'remove', 'keep']);
+});
+
+test('after removing some, the list carries on, and going back keeps the tab and search', async ({ page }) => {
+  await demo(page);
+  await button(page, 'Albums').click();
+  await page.getByLabel('Search this list').fill('paper');
+  await button(page, /^Paper Weather/).click();
+  await expect(page.getByTestId('card')).toBeVisible();
+  await page.keyboard.press('ArrowLeft');
+  await button(page, 'Review 1 cut').click();
+  await button(page, 'Remove 1 song').click();
+  await button(page, 'Keep swiping, 3 left').click();
+  await expect(page.getByText('3 left')).toBeVisible();
+  await button(page, 'Back to the list').click();
+  await expect(button(page, 'Albums')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByLabel('Search this list')).toHaveValue('paper');
+  await expect(button(page, /^Paper Weather/)).toBeVisible();
 });

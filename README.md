@@ -18,7 +18,7 @@ For big libraries:
 - **Order** starts with the oldest or newest songs, or shuffles them.
 - **Possible repeats** (under Everything) puts songs saved more than once side by side. Remasters count as the same song; live versions and remixes don't.
 
-On a keyboard: `←` cut, `→` keep, `↑` undo.
+On a keyboard: `←` cut, `→` keep, `↑` undo, space to play previews as songs come up.
 
 ## Run it
 

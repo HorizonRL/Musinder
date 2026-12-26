@@ -5,7 +5,20 @@ import { go, type Deck } from './App';
 import { Behind, Card, Leaving, type Exit } from './Card';
 import { Art, Icon } from './icons';
 import { canListen, Listen } from './Listen';
-import { songs } from './Pick';
+
+/** Lights the whole screen with the current cover. The last cover stays underneath while the next fades in. */
+function Wash({ art }: { art?: string }) {
+  const [layers, setLayers] = useState<(string | undefined)[]>([art]);
+  useEffect(() => setLayers((l) => (l.at(-1) === art ? l : [l.at(-1), art])), [art]);
+  return (
+    <div className="wash" aria-hidden="true">
+      {layers.map((src) => src && <img key={src} src={src} alt="" />)}
+    </div>
+  );
+}
+
+const LISTEN = 'musinder.listen';
+const cuts = (n: number) => `${n.toLocaleString()} ${n === 1 ? 'cut' : 'cuts'}`;
 
 const Pile = ({ label, side, tracks }: { label: string; side: Verdict; tracks: Track[] }) => (
   <aside className={`pile ${side}`} aria-label={`${label}: ${tracks.length}`}>
@@ -35,7 +48,7 @@ interface Props {
 
 export function Swipe({ provider, deck, decisions, onChange }: Props) {
   const [exits, setExits] = useState<Exit[]>([]);
-  const [listening, setListening] = useState(false);
+  const [listening, setListening] = useState(() => canListen(provider) && localStorage.getItem(LISTEN) === 'on');
   const [returning, setReturning] = useState<Verdict>();
   const n = useRef(0);
 
@@ -77,12 +90,18 @@ export function Swipe({ provider, deck, decisions, onChange }: Props) {
     commit(undo(latest.current));
   };
 
+  const listen = () => {
+    localStorage.setItem(LISTEN, listening ? 'off' : 'on');
+    setListening(!listening);
+  };
+
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || (e.target as Element).closest?.('audio, input')) return;
       if (e.key === 'ArrowLeft') choose('remove');
       else if (e.key === 'ArrowRight') choose('keep');
       else if (e.key === 'ArrowUp' || e.key === 'Backspace') back();
+      else if (e.key === ' ' && canListen(provider) && !(e.target as Element).closest?.('button, a')) listen();
       else return;
       e.preventDefault();
     };
@@ -92,6 +111,7 @@ export function Swipe({ provider, deck, decisions, onChange }: Props) {
 
   return (
     <main className="swipe">
+      <Wash art={top?.art} />
       <header className="bar">
         <button className="btn small round" aria-label="Back to the list" onClick={() => go('pick')}>
           <Icon name="back" />
@@ -100,9 +120,13 @@ export function Swipe({ provider, deck, decisions, onChange }: Props) {
           <h1>{deck.scope.name}</h1>
           <p>{top ? `${left.length.toLocaleString()} left` : 'All done'}</p>
         </div>
-        <button className="btn small" disabled={!removed.length} onClick={() => go('review')}>
-          Review {removed.length} cut
-        </button>
+        {top && removed.length > 0 ? (
+          <button className="btn small" onClick={() => go('review')}>
+            Review {cuts(removed.length)}
+          </button>
+        ) : (
+          <span className="btn small round placeholder" aria-hidden="true" />
+        )}
       </header>
       <progress className="deck-progress" aria-label="Songs decided" value={kept.length + removed.length} max={deck.tracks.length || 1} />
 
@@ -122,7 +146,7 @@ export function Swipe({ provider, deck, decisions, onChange }: Props) {
               )}
               {removed.length > 0 ? (
                 <button className="btn solid" onClick={() => go('review')}>
-                  Review {songs(removed.length)}
+                  Review {cuts(removed.length)}
                 </button>
               ) : (
                 <button className="btn solid" onClick={() => go('pick')}>
@@ -151,17 +175,19 @@ export function Swipe({ provider, deck, decisions, onChange }: Props) {
         <div className="controls">
           <button className="act cut" aria-label={`Cut from ${where}`} onClick={() => choose('remove')}>
             <Icon name="cross" />
+            Cut <kbd className="keys-only">←</kbd>
           </button>
-          <button className="act minor" aria-label="Undo last swipe" disabled={!decisions.length} onClick={back}>
+          <button className="act minor" aria-label="Undo last swipe" title="Undo (↑)" disabled={!decisions.length} onClick={back}>
             <Icon name="undo" />
           </button>
           {canListen(provider) && (
-            <button className="act minor" aria-label="Play songs as they come up" aria-pressed={listening} onClick={() => setListening(!listening)}>
+            <button className="act minor" aria-label="Play songs as they come up" title="Play songs as they come up (space)" aria-pressed={listening} onClick={listen}>
               <Icon name="sound" />
             </button>
           )}
           <button className="act keep" aria-label="Keep" onClick={() => choose('keep')}>
             <Icon name="check" />
+            Keep <kbd className="keys-only">→</kbd>
           </button>
         </div>
       )}
@@ -172,10 +198,10 @@ export function Swipe({ provider, deck, decisions, onChange }: Props) {
               <span>
                 {group.length} left by {artist.name}
               </span>
-              <button className="link" onClick={() => chooseAll('remove')}>
+              <button className="btn small" onClick={() => chooseAll('remove')}>
                 Cut all
               </button>
-              <button className="link" onClick={() => chooseAll('keep')}>
+              <button className="btn small" onClick={() => chooseAll('keep')}>
                 Keep all
               </button>
             </>
@@ -183,14 +209,7 @@ export function Swipe({ provider, deck, decisions, onChange }: Props) {
         </p>
       )}
       {top && listening && <Listen provider={provider} track={top} />}
-      {top && (
-        <p className="hint">
-          <span className="touch-only">Nothing is removed until you review your cuts.</span>
-          <span className="keys-only">
-            <kbd>←</kbd> cut <kbd>→</kbd> keep <kbd>↑</kbd> undo. Nothing is removed until you review your cuts.
-          </span>
-        </p>
-      )}
+      {top && <p className="hint">Nothing is removed until you review your cuts.</p>}
     </main>
   );
 }

@@ -6,6 +6,8 @@ import { demoTracks } from '../providers/demo';
 const fan = ['Side C', 'Pick Your Own', 'Low Season'].map((n) => demoTracks.find((t) => t.album.name === n)!.art);
 
 interface Props {
+  /** Picking up the last session. There is nothing to choose yet. */
+  resuming: boolean;
   busy: boolean;
   /** The person has to sign in on Apple's page before anything else happens. */
   waiting: boolean;
@@ -14,7 +16,7 @@ interface Props {
   onSetup(s: 'spotify' | 'apple'): void;
 }
 
-export const Connect = ({ busy, waiting, error, onConnect, onSetup }: Props) => (
+export const Connect = ({ resuming, busy, waiting, error, onConnect, onSetup }: Props) => (
   <main className="connect">
     <div className="fan" aria-hidden="true">
       {fan.map((src) => (
@@ -35,6 +37,13 @@ export const Connect = ({ busy, waiting, error, onConnect, onSetup }: Props) => 
           {onPhone ? 'Sign in to Apple Music on your PC.' : 'Sign in on the Apple Music tab.'} Musinder carries on by itself.
         </p>
       )}
+      {resuming ? (
+        <div className="loading" role="status">
+          <progress />
+          {isDesktop || isExtension ? 'Opening Apple Music' : 'Opening your music'}
+        </div>
+      ) : (
+        <>
       <div className="connect-actions">
         {!isExtension && !isDesktop && (
           <button className="btn solid" disabled={busy} onClick={() => onConnect('spotify')}>
@@ -49,12 +58,10 @@ export const Connect = ({ busy, waiting, error, onConnect, onSetup }: Props) => 
         </button>
       </div>
       {isDesktop ? (
-        <p className="fine" role="status">
-          {busy && !waiting
-            ? 'Opening Apple Music'
-            : onPhone
-              ? 'Your PC does the removing, so keep Musinder open there.'
-              : 'You only sign in once. Your sign-in stays with Apple Music and never reaches Musinder.'}
+        <p className="fine">
+          {onPhone
+            ? 'Your PC does the removing, so keep Musinder open there.'
+            : 'You only sign in once. Your sign-in stays with Apple Music and never reaches Musinder.'}
         </p>
       ) : isExtension ? (
         <p className="fine">
@@ -71,6 +78,8 @@ export const Connect = ({ busy, waiting, error, onConnect, onSetup }: Props) => 
           Apple Music
         </button>
       </p>
+      )}
+        </>
       )}
     </div>
   </main>

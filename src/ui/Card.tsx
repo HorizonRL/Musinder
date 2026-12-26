@@ -39,6 +39,22 @@ export interface Exit {
   y: number;
 }
 
+const TAUGHT = 'musinder.taught';
+/** The first card anyone sees leans each way once, to show what a swipe does. */
+function teach(card: HTMLElement): Animation[] {
+  if (calm() || localStorage.getItem(TAUGHT)) return [];
+  const timing = { duration: 2200, delay: 600, easing: 'ease-in-out' };
+  const lean = (x: number) => `translate(${x}px, 0) rotate(${x / 18}deg)`;
+  const show = (at: number) => [0, 1, 2, 3, 4].map((i) => ({ opacity: i === at ? 1 : 0 }));
+  const all = [
+    card.animate([0, -64, 0, 64, 0].map((x) => ({ transform: lean(x) })), timing),
+    card.querySelector('.stamp.cut')!.animate(show(1), timing),
+    card.querySelector('.stamp.keep')!.animate(show(3), timing),
+  ];
+  all[0]!.onfinish = () => localStorage.setItem(TAUGHT, '1');
+  return all;
+}
+
 /** The card that has just been decided, flying off. It never blocks the next decision. */
 export function Leaving({ exit, onDone }: { exit: Exit; onDone(key: number): void }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -72,6 +88,7 @@ interface Props {
 
 export function Card({ track, returning, onDecide }: Props) {
   const ref = useRef<HTMLDivElement>(null);
+  const lesson = useRef<Animation[]>([]);
   const drag = useRef<{ id: number; x: number; y: number; dx: number; dy: number; at: number; v: number } | null>(null);
 
   const place = (dx: number, dy: number) => {
@@ -79,7 +96,13 @@ export function Card({ track, returning, onDecide }: Props) {
     tint(Math.max(-1, Math.min(1, dx / 120)));
   };
 
-  useEffect(() => () => tint(0), []);
+  useEffect(() => {
+    lesson.current = teach(ref.current!);
+    return () => {
+      lesson.current.forEach((a) => a.cancel());
+      tint(0);
+    };
+  }, []);
   useLayoutEffect(() => {
     if (!returning || calm()) return;
     const x = returning === 'keep' ? 320 : -320;
@@ -106,6 +129,8 @@ export function Card({ track, returning, onDecide }: Props) {
       data-testid="card"
       onPointerDown={(e) => {
         if (e.button !== 0 || drag.current) return;
+        lesson.current.forEach((a) => a.cancel());
+        localStorage.setItem(TAUGHT, '1');
         e.currentTarget.setPointerCapture(e.pointerId);
         e.currentTarget.classList.add('dragging');
         drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0, at: e.timeStamp, v: 0 };

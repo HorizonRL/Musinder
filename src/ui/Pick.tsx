@@ -22,6 +22,9 @@ const ORDERS: [Order, string][] = [
 const ORDER = 'musinder.order';
 const savedOrder = () => ORDERS.find(([o]) => o === localStorage.getItem(ORDER))?.[0] ?? 'listed';
 
+/** Where someone was on this screen, so coming back from a list lands in the same spot. */
+export const place = { tab: 'playlist' as Scope['kind'], query: '', y: 0 };
+
 interface Props {
   provider: Provider;
   library: Track[] | null;
@@ -36,8 +39,9 @@ interface Props {
 export const songs = (n: number) => `${n.toLocaleString()} ${n === 1 ? 'song' : 'songs'}`;
 
 export function Pick({ provider, library, playlists, unfinished, onLibrary, onPlaylists, onOpen, onLeave }: Props) {
-  const [tab, setTab] = useState<Scope['kind']>('playlist');
-  const [query, setQuery] = useState('');
+  const [tab, setTab] = useState<Scope['kind']>(place.tab);
+  const [query, setQuery] = useState(place.query);
+  Object.assign(place, { tab, query });
   const [progress, setProgress] = useState<[number, number] | null>(null);
   const [opening, setOpening] = useState('');
   const [error, setError] = useState('');
@@ -77,6 +81,7 @@ export function Pick({ provider, library, playlists, unfinished, onLibrary, onPl
 
   const open = useCallback(
     async (scope: Scope) => {
+      place.y = scrollY;
       setOpening(`${scope.kind}.${scope.id}`);
       setError('');
       try {
@@ -107,7 +112,7 @@ export function Pick({ provider, library, playlists, unfinished, onLibrary, onPl
               Use phone
             </button>
           )}
-          <button className="btn small" onClick={onLeave}>
+          <button className="btn small quiet" onClick={onLeave}>
             {provider.id === 'demo' ? 'Exit demo' : `Disconnect ${provider.name}`}
           </button>
         </span>
@@ -152,29 +157,43 @@ export function Pick({ provider, library, playlists, unfinished, onLibrary, onPl
       </div>
       <p className="explain">
         {tab === 'playlist'
-          ? `Songs you cut leave the playlist and stay in your ${provider.libraryName}.`
-          : `Songs you cut are removed from your ${provider.libraryName}.`}
+          ? `Songs you cut leave the playlist. They stay in your ${provider.libraryName}.`
+          : `Songs you cut leave your ${provider.libraryName}.`}
         {tab !== 'playlist' && provider.libraryNote && ` ${provider.libraryNote}`}
         {provider.pickNote && ` ${provider.pickNote}`}
       </p>
 
-      <label className="order">
-        Order
-        <select
-          value={order}
-          onChange={(e) => {
-            const o = e.target.value as Order;
-            setOrder(o);
-            localStorage.setItem(ORDER, o);
-          }}
-        >
-          {ORDERS.map(([o, label]) => (
-            <option key={o} value={o}>
-              {label}
-            </option>
-          ))}
-        </select>
-      </label>
+      <div className="toolbar">
+        {tab !== 'library' && (
+          <label className="search">
+            <Icon name="search" />
+            <input
+              type="search"
+              aria-label="Search this list"
+              placeholder="Search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </label>
+        )}
+        <label className="order">
+          <span className="sr">Order</span>
+          <select
+            value={order}
+            onChange={(e) => {
+              const o = e.target.value as Order;
+              setOrder(o);
+              localStorage.setItem(ORDER, o);
+            }}
+          >
+            {ORDERS.map(([o, label]) => (
+              <option key={o} value={o}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
 
       {error && (
         <div className="notice bad" role="alert">
@@ -211,7 +230,7 @@ export function Pick({ provider, library, playlists, unfinished, onLibrary, onPl
       )}
 
       {!missing && tab === 'library' && repeats.length > 0 && (
-        <ul className="rows">
+        <ul className="rows repeats">
           <li>
             <button disabled={opening !== ''} onClick={() => open({ kind: 'library', id: 'repeats', name: 'Possible repeats' })}>
               <Art src={repeats[0]!.art} />
@@ -227,20 +246,10 @@ export function Pick({ provider, library, playlists, unfinished, onLibrary, onPl
 
       {!missing && tab !== 'library' && (
         <>
-          <label className="search">
-            <Icon name="search" />
-            <input
-              type="search"
-              aria-label="Search this list"
-              placeholder="Search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-          </label>
           {rows.length === 0 && (
             <p className="explain">{query ? `Nothing matches “${query}”.` : 'Nothing here yet.'}</p>
           )}
-          <ul className="rows">
+          <ul className={tab === 'artist' ? 'rows' : 'wall'}>
             {rows.map((r) => (
               <li key={r.id}>
                 <button
@@ -258,7 +267,7 @@ export function Pick({ provider, library, playlists, unfinished, onLibrary, onPl
                           : [r.detail, r.count !== undefined && songs(r.count)].filter(Boolean).join(', ')}
                     </span>
                   </span>
-                  {r.editable && <Icon name="right" />}
+                  {tab === 'artist' && <Icon name="right" />}
                 </button>
               </li>
             ))}

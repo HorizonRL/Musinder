@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { change, type Decisions } from '../core/session';
+import { change, split, type Decisions } from '../core/session';
 import type { Provider, RemoveResult, Track } from '../core/types';
 import { go, type Deck, type Outcome } from './App';
 import { Art, Icon } from './icons';
@@ -20,6 +20,7 @@ export function Review({ provider, deck, decisions, removed, outcome, onChange, 
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [made, setMade] = useState('');
+  const left = split(deck.tracks, decisions).left.length;
   const playlist = deck.scope.kind === 'playlist';
   const from = playlist ? `“${deck.scope.name}”` : `your ${provider.libraryName}`;
 
@@ -45,7 +46,8 @@ export function Review({ provider, deck, decisions, removed, outcome, onChange, 
       <button className="btn small round" aria-label="Back to swiping" disabled={!!busy} onClick={() => go('swipe')}>
         <Icon name="back" />
       </button>
-      <span className="wordmark">Musinder</span>
+      <span className="deck-name">{deck.scope.name}</span>
+      <span className="btn small round placeholder" aria-hidden="true" />
     </header>
   );
   const problem = error && (
@@ -98,6 +100,11 @@ export function Review({ provider, deck, decisions, removed, outcome, onChange, 
       <main className="review">
         {header}
         <div className="result" role="status">
+          <div className="gone" aria-hidden="true">
+            {outcome.removed.slice(-5).map((t) => (
+              <Art key={t.id} src={t.art} />
+            ))}
+          </div>
           <h1>
             {songs(outcome.removed.length)} removed from {from}.
           </h1>
@@ -114,7 +121,12 @@ export function Review({ provider, deck, decisions, removed, outcome, onChange, 
                 {busy || 'Try the rest again'}
               </button>
             )}
-            <button className="btn solid" disabled={!!busy} onClick={() => go('pick')}>
+            {left > 0 && (
+              <button className={outcome.failed.length ? 'btn' : 'btn solid'} disabled={!!busy} onClick={() => go('swipe')}>
+                Keep swiping, {left.toLocaleString()} left
+              </button>
+            )}
+            <button className={left > 0 || outcome.failed.length ? 'btn' : 'btn solid'} disabled={!!busy} onClick={() => go('pick')}>
               Clean up something else
             </button>
             {provider.restore && (
@@ -147,7 +159,7 @@ export function Review({ provider, deck, decisions, removed, outcome, onChange, 
               `These will leave ${from}.`,
               !playlist && provider.libraryNote,
               !provider.restore && "Musinder can't put them back afterwards.",
-              'Changed your mind about one? Keep it.',
+              'Press Keep to spare one.',
             ]
               .filter(Boolean)
               .join(' ')

@@ -72,10 +72,38 @@ function ClipPlayer({ provider, track }: { provider: Provider; track: Track }) {
       live = false;
     };
   }, [provider, track]);
+  const audio = useRef<HTMLAudioElement>(null);
+  const [at, setAt] = useState(0);
+  const [blocked, setBlocked] = useState(false);
+  useEffect(() => {
+    setAt(0);
+    if (!clip) return;
+    audio.current!.play().then(
+      () => setBlocked(false),
+      // Browsers stop sound that doesn't follow a tap. Being replaced by the next clip isn't that.
+      (e: Error) => e.name === 'NotAllowedError' && setBlocked(true),
+    );
+  }, [clip]);
   return (
-    <div className="player">
-      {clip && <audio key={clip} src={clip} controls autoPlay />}
-      {clip === null && <p className="fine">No preview for this song.</p>}
+    <div className="player clip">
+      {clip && (
+        <audio
+          key={clip}
+          ref={audio}
+          src={clip}
+          onTimeUpdate={(e) => setAt(e.currentTarget.currentTime / (e.currentTarget.duration || 1))}
+          onError={() => setClip(null)}
+        />
+      )}
+      {clip === null ? (
+        <p className="fine">No preview for this song.</p>
+      ) : blocked ? (
+        <button className="btn small" onClick={() => void audio.current?.play().then(() => setBlocked(false))}>
+          Play preview
+        </button>
+      ) : (
+        <progress aria-label="Preview" value={at} max={1} />
+      )}
     </div>
   );
 }

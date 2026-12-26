@@ -18,7 +18,7 @@ import { createDemo } from '../providers/demo';
 import { createSpotify } from '../providers/spotify';
 import { finishSpotifyLogin, hasSpotifyTokens, startSpotifyLogin } from '../providers/spotifyAuth';
 import { Connect } from './Connect';
-import { Pick } from './Pick';
+import { Pick, place } from './Pick';
 import { Review } from './Review';
 import { Setup } from './Setup';
 import { Swipe } from './Swipe';
@@ -64,6 +64,7 @@ export function App() {
   const [view, setView] = useState<View>(viewFromHash);
   const [provider, setProvider] = useState<Provider | null>(null);
   const [starting, setStarting] = useState(true);
+  const [resuming, setResuming] = useState(true);
   const [waiting, setWaiting] = useState(false);
   const [error, setError] = useState('');
   const [setup, setSetup] = useState<'spotify' | 'apple' | null>(null);
@@ -94,14 +95,17 @@ export function App() {
     resume()
       .then((p) => p && enter(p))
       .catch((e: Error) => setError(e.message))
-      .finally(() => setStarting(false));
+      .finally(() => {
+        setStarting(false);
+        setResuming(false);
+      });
   }, [enter]);
 
   // A reload or a stale link can point at a screen whose data is gone.
   const shown: View = !provider ? 'connect' : (view === 'swipe' || view === 'review') && !deck ? 'pick' : view;
 
   useEffect(() => {
-    scrollTo(0, 0);
+    scrollTo(0, shown === 'pick' ? place.y : 0);
     main.current?.focus({ preventScroll: true });
     if (shown !== 'review') setOutcome(null);
   }, [shown]);
@@ -133,6 +137,7 @@ export function App() {
 
   async function leave() {
     localStorage.removeItem(SERVICE);
+    Object.assign(place, { tab: 'playlist', query: '', y: 0 });
     try {
       await provider?.signOut();
     } finally {
@@ -181,7 +186,7 @@ export function App() {
 
   return (
     <div className={`app view-${shown}`} ref={main} tabIndex={-1}>
-      {shown === 'connect' && <Connect busy={starting} waiting={waiting} error={error} onConnect={connect} onSetup={setSetup} />}
+      {shown === 'connect' && <Connect resuming={resuming} busy={starting} waiting={waiting} error={error} onConnect={connect} onSetup={setSetup} />}
       {shown === 'pick' && provider && (
         <Pick
           provider={provider}
