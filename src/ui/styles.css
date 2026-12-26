@@ -142,12 +142,12 @@ progress::-moz-progress-bar { background: var(--ink); }
 /* Swipe */
 /* Lit by the current cover, with red or green laid over it while a card is dragged. */
 .view-swipe { overflow: hidden; isolation: isolate; }
-.view-swipe::before, .view-swipe::after { content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none; }
+.view-swipe::before, .view-swipe::after { content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none; will-change: opacity; }
 .view-swipe::before { background: var(--red); opacity: calc(var(--cut) * .4); }
 .view-swipe::after { background: var(--green); opacity: calc(var(--keep) * .4); }
-.wash { position: fixed; inset: 0; z-index: -2; overflow: hidden; opacity: .36; }
-.wash img { position: absolute; left: calc(50% - 32px); top: calc(50% - 32px); width: 64px; height: 64px; object-fit: cover; filter: blur(9px) saturate(1.2); transform: scale(34); will-change: transform; animation: lit .6s ease-out; }
-@keyframes lit { from { opacity: 0; } }
+.wash { position: fixed; inset: 0; z-index: -2; overflow: hidden; opacity: .36; will-change: opacity; }
+.wash canvas { position: absolute; inset: -15%; width: 130%; height: 130%; opacity: 0; transition: opacity .6s ease-out; }
+.wash canvas.lit { opacity: 1; }
 .swipe { height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)); display: flex; flex-direction: column; padding: 0 1rem .8rem; max-width: 1240px; margin: auto; }
 .deck-name { flex: 1; min-width: 0; text-align: center; }
 .deck-name h1 { font-size: 1.1rem; line-height: 1.25; letter-spacing: -.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -240,4 +240,4 @@ dialog::backdrop { background: #0009; }
 .qr { width: min(100%, 260px); margin: auto; border-radius: 12px; }
 .setup .row { justify-content: flex-end; }
 
-@media (prefers-reduced-motion: reduce) { .card.top, .act { transition: none; } .wash img { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .card.top, .act { transition: none; } .wash canvas { transition: none; } }

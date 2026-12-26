@@ -6,13 +6,32 @@ import { Behind, Card, Leaving, type Exit } from './Card';
 import { Art, Icon } from './icons';
 import { canListen, Listen } from './Listen';
 
+/** A cover shrunk to a few pixels. Stretched over the screen it blurs by itself, which costs far less than a filter. */
+function Light({ src }: { src: string }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const img = new Image();
+    img.onload = () => {
+      const draw = ref.current?.getContext('2d');
+      if (!draw) return;
+      draw.imageSmoothingQuality = 'high';
+      draw.drawImage(img, 0, 0, 3, 3);
+      setReady(true);
+    };
+    img.src = src;
+    return () => void (img.onload = null);
+  }, [src]);
+  return <canvas ref={ref} width={3} height={3} className={ready ? 'lit' : ''} />;
+}
+
 /** Lights the whole screen with the current cover. The last cover stays underneath while the next fades in. */
 function Wash({ art }: { art?: string }) {
   const [layers, setLayers] = useState<(string | undefined)[]>([art]);
   useEffect(() => setLayers((l) => (l.at(-1) === art ? l : [l.at(-1), art])), [art]);
   return (
     <div className="wash" aria-hidden="true">
-      {layers.map((src) => src && <img key={src} src={src} alt="" />)}
+      {layers.map((src) => src && <Light key={src} src={src} />)}
     </div>
   );
 }
