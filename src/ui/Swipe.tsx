@@ -69,10 +69,15 @@ export function Swipe({ provider, deck, decisions, onChange }: Props) {
   const [exits, setExits] = useState<Exit[]>([]);
   const [listening, setListening] = useState(() => canListen(provider) && localStorage.getItem(LISTEN) === 'on');
   const [returning, setReturning] = useState<Verdict>();
+  const [asking, setAsking] = useState(false);
   const n = useRef(0);
 
   const { kept, removed, left } = useMemo(() => split(deck.tracks, decisions), [deck.tracks, decisions]);
   const top = left[0];
+  // Fetch the next covers early, so fast swiping doesn't reach a blank card.
+  useEffect(() => {
+    for (const t of left.slice(2, 5)) if (t.art) new Image().src = t.art;
+  }, [left]);
   // Input can arrive faster than the screen redraws. Always act on the latest decisions, never on the last
   // ones drawn, or two quick presses would both land on the same song.
   const latest = useRef(decisions);
@@ -105,6 +110,7 @@ export function Swipe({ provider, deck, decisions, onChange }: Props) {
   const back = () => {
     const last = latest.current.at(-1);
     if (!last) return;
+    setAsking(false);
     setReturning(last[1]);
     commit(undo(latest.current));
   };
@@ -116,6 +122,10 @@ export function Swipe({ provider, deck, decisions, onChange }: Props) {
 
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
+        e.preventDefault();
+        return back();
+      }
       if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || (e.target as Element).closest?.('audio, input')) return;
       if (e.key === 'ArrowLeft') choose('remove');
       else if (e.key === 'ArrowRight') choose('keep');
@@ -137,7 +147,7 @@ export function Swipe({ provider, deck, decisions, onChange }: Props) {
         </button>
         <div className="deck-name">
           <h1>{deck.scope.name}</h1>
-          <p>{top ? `${left.length.toLocaleString()} left` : 'All done'}</p>
+          <p>{top ? `${left.length.toLocaleString()} left` : deck.tracks.length ? 'All done' : 'Empty'}</p>
         </div>
         {top && removed.length > 0 ? (
           <button className="btn small" onClick={() => go('review')}>
@@ -172,10 +182,36 @@ export function Swipe({ provider, deck, decisions, onChange }: Props) {
                   Pick something else
                 </button>
               )}
-              {decisions.length > 0 && (
-                <button className="link" onClick={() => onChange([])}>
-                  Start this one over
-                </button>
+              {decisions.length > 0 && !asking && (
+                <div className="row">
+                  <button className="btn small" onClick={back}>
+                    Undo last swipe
+                  </button>
+                  <button className="btn small" onClick={() => setAsking(true)}>
+                    Start over
+                  </button>
+                </div>
+              )}
+              {asking && (
+                <div className="ask" role="group" aria-labelledby="ask-title">
+                  <p id="ask-title">
+                    Forget all {decisions.length.toLocaleString()} {decisions.length === 1 ? 'swipe' : 'swipes'} in this list?
+                  </p>
+                  <div className="row">
+                    <button className="btn small" autoFocus onClick={() => setAsking(false)}>
+                      Don't forget
+                    </button>
+                    <button
+                      className="btn small danger"
+                      onClick={() => {
+                        setAsking(false);
+                        commit([]);
+                      }}
+                    >
+                      Forget and start over
+                    </button>
+                  </div>
+                </div>
               )}
             </div>
           )}

@@ -73,7 +73,7 @@ export function createDemo(): Provider {
       else library = rest(library);
       return { removed: tracks, failed: [] };
     },
-    async restore(scope, tracks) {
+    restore: (scope) => async (tracks) => {
       const back = (ts: Track[]) => demoTracks.filter((t) => ts.includes(t) || tracks.some((x) => x.id === t.id));
       if (scope.kind === 'playlist') list(scope.id).tracks = back(list(scope.id).tracks);
       else library = back(library);

@@ -32,12 +32,16 @@ export type Scope =
   | { kind: 'album'; id: string; name: string };
 
 export type Progress = (done: number, total: number) => void;
+/** Asked between requests. A removal that is told to stop reports the rest as failed. */
+export type Stopped = () => boolean;
 
 export interface RemoveResult {
   removed: Track[];
   failed: Track[];
   /** The service does not allow this app to delete at all. */
   unsupported?: boolean;
+  /** The person stopped it, so nothing went wrong. */
+  stopped?: boolean;
   message?: string;
 }
 
@@ -55,9 +59,11 @@ export interface Provider {
   playlists(): Promise<Playlist[]>;
   playlistTracks(id: string, onProgress?: Progress): Promise<Track[]>;
   library(onProgress?: Progress): Promise<Track[]>;
-  remove(scope: Scope, tracks: Track[], onProgress?: Progress): Promise<RemoveResult>;
-  /** Undo a removal. */
-  restore?(scope: Scope, tracks: Track[]): Promise<void>;
+  remove(scope: Scope, tracks: Track[], onProgress?: Progress, stopped?: Stopped): Promise<RemoveResult>;
+  /** Undo a removal. Missing for scopes where the service can't. */
+  restore(scope: Scope): ((tracks: Track[]) => Promise<void>) | undefined;
+  /** What is different after songs are put back into a playlist. */
+  restoreNote?: string;
   /** What to do instead when deletion is unsupported. Resolves to the new playlist's name. */
   fallback?(scope: Scope, all: Track[], rejected: Track[]): Promise<string>;
   previewUrl?(track: Track): Promise<string | null>;

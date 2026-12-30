@@ -122,7 +122,7 @@ export const PLAYER = `<!doctype html><title>Apple Music</title><script>
   const fail = status => ({ status, data: { errors: [{ status: String(status) }] }, errors: [{ status: String(status) }] });
   const ok = (data, status = 200) => ({ status, data });
   const rows = ids => ok({ data: ids.map(id => songs.find(s => s.id === id)), meta: { total: ids.length } });
-  const music = { isAuthorized: SIGNED_IN, api: { async music(path, q, { method = 'GET' } = {}) {
+  const music = { isAuthorized: SIGNED_IN, api: { async music(path, q, { method = 'GET', body } = {}) {
     calls.push(method + ' ' + path);
     if (method === 'DELETE') {
       if (window.refuse) return fail(window.refuse);
@@ -132,6 +132,7 @@ export const PLAYER = `<!doctype html><title>Apple Music</title><script>
       if (p) { list = list.filter(x => x !== p[1]); return ok(undefined, 204); }
       return fail(500);
     }
+    if (method === 'POST' && path === '/v1/me/library/playlists/p.mix/tracks') { list.push(...JSON.parse(body).data.map(d => d.id)); return ok(undefined, 204); }
     if (path.startsWith('/v1/me/library/playlists/p.mix/tracks')) return rows(list);
     if (path.startsWith('/v1/me/library/playlists')) return ok({ data: [{ id: 'p.mix', attributes: { name: 'Mix', canEdit: true } }], meta: { total: 1 } });
     if (path.startsWith('/v1/me/library/songs')) return rows(library);

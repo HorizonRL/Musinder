@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { change, split, type Decisions } from '../core/session';
 import type { Provider, RemoveResult, Track } from '../core/types';
 import { go, type Deck, type Outcome } from './App';
@@ -14,12 +14,22 @@ interface Props {
   onChange(d: Decisions): void;
   onApplied(r: RemoveResult): void;
   onRestored(): void;
+  onRemoving(on: boolean): void;
 }
 
-export function Review({ provider, deck, decisions, removed, outcome, onChange, onApplied, onRestored }: Props) {
+export function Review({ provider, deck, decisions, removed, outcome, onChange, onApplied, onRestored, onRemoving }: Props) {
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [made, setMade] = useState('');
+  const [progress, setProgress] = useState<[number, number] | null>(null);
+  const [stopping, setStopping] = useState(false);
+  const stop = useRef(false);
+  // Songs kept here stay in view, so a wrong tap can be taken back.
+  const [listed] = useState(removed);
+  const still = new Set(deck.tracks.map((t) => t.id));
+  const cut = new Set(removed.map((t) => t.id));
+  const rows = listed.filter((t) => still.has(t.id));
+  const restore = provider.restore(deck.scope);
   const left = split(deck.tracks, decisions).left.length;
   const playlist = deck.scope.kind === 'playlist';
   const from = playlist ? `“${deck.scope.name}”` : `your ${provider.libraryName}`;
@@ -36,10 +46,23 @@ export function Review({ provider, deck, decisions, removed, outcome, onChange, 
     }
   }
 
-  const apply = () =>
-    run('Removing', async () =>
-      onApplied(await provider.remove(deck.scope, removed, (a, b) => setBusy(`Removed ${a} of ${b}`))),
+  const apply = async () => {
+    stop.current = false;
+    setStopping(false);
+    setProgress([0, removed.length]);
+    onRemoving(true);
+    await run('Removing', async () =>
+      onApplied(await provider.remove(deck.scope, removed, (a, b) => setProgress([a, b]), () => stop.current)),
     );
+    onRemoving(false);
+    setProgress(null);
+  };
+  useEffect(() => {
+    if (!progress) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    addEventListener('beforeunload', warn);
+    return () => removeEventListener('beforeunload', warn);
+  }, [!progress]); // eslint-disable-line
 
   const header = (
     <header className="bar">
@@ -55,6 +78,35 @@ export function Review({ provider, deck, decisions, removed, outcome, onChange, 
       {error}
     </p>
   );
+
+  if (progress) {
+    return (
+      <main className="review">
+        <header className="bar">
+          <span className="btn small round placeholder" aria-hidden="true" />
+          <span className="deck-name">{deck.scope.name}</span>
+          <span className="btn small round placeholder" aria-hidden="true" />
+        </header>
+        <div className="result">
+          <h1>
+            Removing {progress[0].toLocaleString()} of {songs(progress[1])}
+          </h1>
+          <progress aria-label="Songs removed" value={progress[0]} max={progress[1]} />
+          <p>Keep Musinder open until this finishes.</p>
+          <button
+            className="btn"
+            disabled={stopping}
+            onClick={() => {
+              stop.current = true;
+              setStopping(true);
+            }}
+          >
+            {stopping ? 'Stopping' : 'Stop'}
+          </button>
+        </div>
+      </main>
+    );
+  }
 
   if (outcome?.unsupported && removed.length) {
     return (
@@ -109,16 +161,17 @@ export function Review({ provider, deck, decisions, removed, outcome, onChange, 
             {songs(outcome.removed.length)} removed from {from}.
           </h1>
           {outcome.failed.length > 0 && (
-            <p className="notice bad">
-              {songs(outcome.failed.length)} couldn't be removed. {outcome.message} They're still marked as cut, so you can try
-              again.
+            <p className={outcome.stopped ? 'notice' : 'notice bad'}>
+              {outcome.stopped
+                ? `You stopped before the last ${songs(outcome.failed.length)}. They're still marked as cut.`
+                : `${songs(outcome.failed.length)} couldn't be removed. ${outcome.message} They're still marked as cut, so you can try again.`}
             </p>
           )}
           {problem}
           <div className="row">
             {outcome.failed.length > 0 && (
               <button className="btn solid" disabled={!!busy} onClick={apply}>
-                {busy || 'Try the rest again'}
+                {outcome.stopped ? 'Remove the rest' : 'Try the rest again'}
               </button>
             )}
             {left > 0 && (
@@ -129,13 +182,13 @@ export function Review({ provider, deck, decisions, removed, outcome, onChange, 
             <button className={left > 0 || outcome.failed.length ? 'btn' : 'btn solid'} disabled={!!busy} onClick={() => go('pick')}>
               Clean up something else
             </button>
-            {provider.restore && (
+            {restore && (
               <button
                 className="btn"
                 disabled={!!busy}
                 onClick={() =>
                   run('Putting them back', async () => {
-                    await provider.restore!(deck.scope, outcome.removed);
+                    await restore(outcome.removed);
                     onRestored();
                   })
                 }
@@ -144,6 +197,8 @@ export function Review({ provider, deck, decisions, removed, outcome, onChange, 
               </button>
             )}
           </div>
+          {restore && provider.restoreNote && <p className="fine">{provider.restoreNote}</p>}
+          {!restore && <p className="fine">The list is saved under Removed, on the first screen.</p>}
         </div>
       </main>
     );
@@ -158,33 +213,39 @@ export function Review({ provider, deck, decisions, removed, outcome, onChange, 
           ? [
               `These will leave ${from}.`,
               !playlist && provider.libraryNote,
-              !provider.restore && "Musinder can't put them back afterwards.",
+              !restore && "Musinder can't put them back afterwards.",
               'Press Keep to spare one.',
             ]
               .filter(Boolean)
               .join(' ')
-          : 'Songs you swipe left on will show up here.'}
+          : rows.length
+            ? "You're keeping all of these."
+            : 'Songs you swipe left on will show up here.'}
       </p>
       {outcome?.message && <p className="notice bad" role="alert">{outcome.message}</p>}
       {problem}
       <ul className="rows">
-        {removed.map((t) => (
-          <li key={t.id} className="cut-row">
+        {rows.map((t) => (
+          <li key={t.id} className={cut.has(t.id) ? 'cut-row' : 'cut-row spared'}>
             <Art src={t.art} />
             <span className="row-text">
               <strong>{t.title}</strong>
-              <span>{t.artists.map((a) => a.name).join(', ')}</span>
+              <span>{cut.has(t.id) ? t.artists.map((a) => a.name).join(', ') : 'Keeping this one'}</span>
             </span>
-            <button className="btn small" disabled={!!busy} aria-label={`Keep ${t.title}`} onClick={() => onChange(change(decisions, t.id, 'keep'))}>
-              Keep
+            <button
+              className="btn small"
+              aria-label={cut.has(t.id) ? `Keep ${t.title}` : `Cut again: ${t.title}`}
+              onClick={() => onChange(change(decisions, t.id, cut.has(t.id) ? 'keep' : 'remove'))}
+            >
+              {cut.has(t.id) ? 'Keep' : 'Cut again'}
             </button>
           </li>
         ))}
       </ul>
       <div className="confirm">
         {removed.length ? (
-          <button className="btn danger" disabled={!!busy} onClick={apply}>
-            {busy || `Remove ${songs(removed.length)}`}
+          <button className="btn danger" onClick={apply}>
+            Remove {songs(removed.length)}
           </button>
         ) : (
           <button className="btn solid" onClick={() => go('swipe')}>

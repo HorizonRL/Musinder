@@ -47,6 +47,10 @@ test('app: opens straight into the playlists, and survives the Apple Music tab b
   await apple().close();
   await cutFirst(ui);
   expect(await state()).toEqual({ list: ['i.2', 'i.3'], library: ['i.1', 'i.2', 'i.3', 'i.4'] });
+  // It was in there twice, so it goes back twice.
+  await ui.getByRole('button', { name: 'Put them back' }).click();
+  await expect(ui.getByText('3 left', { exact: true })).toBeVisible();
+  expect((await state()).list).toEqual(['i.2', 'i.3', 'i.1', 'i.1']);
   await app.stop();
 });
 

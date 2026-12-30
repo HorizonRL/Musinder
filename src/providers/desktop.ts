@@ -38,7 +38,9 @@ export async function api<T>(name: string, body?: unknown): Promise<T> {
 }
 
 export async function connectDesktop(silent: boolean, onWait?: () => void): Promise<Provider | null> {
-  if ((await api<SignIn>('status')) !== 'in') {
+  const s = await api<SignIn>('status');
+  if (s !== 'in') {
+    if (silent && s === 'loading') throw new Error("Apple Music didn't load. Check your internet connection, then continue.");
     if (silent) return null;
     onWait?.();
     await api('sign-in', {});

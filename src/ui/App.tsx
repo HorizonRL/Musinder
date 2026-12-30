@@ -1,10 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { withoutTracks } from '../core/group';
 import {
   loadDecisions,
+  loadHistory,
   loadUnfinished,
   noteUnfinished,
+  same,
   saveDecisions,
+  saveHistory,
   saveUnfinished,
   split,
   type Decisions,
@@ -38,13 +41,32 @@ const viewFromHash = (): View => {
   const h = location.hash.slice(2);
   return h === 'pick' || h === 'swipe' || h === 'review' ? h : 'connect';
 };
+const LEVEL = { connect: 0, pick: 0, swipe: 1, review: 2 };
+const depth = (): number => history.state?.depth ?? 0;
+const enterView = (v: View) => history.pushState({ depth: depth() + 1 }, '', `#/${v}`);
+/** Going up a level steps back in the browser's history, so its back button never returns to a screen already left. */
 export const go = (v: View) => {
-  location.hash = v === 'connect' ? '' : `/${v}`;
+  const up = LEVEL[viewFromHash()] - LEVEL[v];
+  if (up > 0 && depth() >= up) return history.go(-up);
+  if (up < 0) enterView(v);
+  else history.replaceState(history.state, '', v === 'connect' ? location.pathname : `#/${v}`);
+  dispatchEvent(new PopStateEvent('popstate'));
 };
 
 const deckKey = (p: Provider, s: Scope) => `musinder.deck.${p.id}.${p.account}.${s.kind}.${s.id}`;
 
 const unfinishedKey = (p: Provider) => `musinder.unfinished.${p.id}.${p.account}`;
+const historyKey = (p: Provider) => `musinder.removed.${p.id}.${p.account}`;
+
+// The list on screen, so a reload carries on in it. Phones reload pages that were in the background.
+const OPEN = 'musinder.open';
+const lastOpen = (): { service: ServiceId; scope: Scope } | null => {
+  try {
+    return LEVEL[viewFromHash()] ? JSON.parse(sessionStorage.getItem(OPEN) ?? 'null') : null;
+  } catch {
+    return null;
+  }
+};
 
 // Runs once per page load, because the code Spotify sends back can only be used once.
 let resumed: Promise<Provider | null> | null = null;
@@ -73,12 +95,19 @@ export function App() {
   const [deck, setDeck] = useState<Deck | null>(null);
   const [decisions, setDecisions] = useState<Decisions>([]);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const [reopen, setReopen] = useState(lastOpen);
+  const [, refresh] = useReducer((n: number) => n + 1, 0);
   const main = useRef<HTMLDivElement>(null);
+  const removing = useRef(false);
 
   useEffect(() => {
-    const on = () => setView(viewFromHash());
-    addEventListener('hashchange', on);
-    return () => removeEventListener('hashchange', on);
+    const on = () => {
+      // Leaving now would hide what is being removed.
+      if (removing.current && viewFromHash() !== 'review') enterView('review');
+      setView(viewFromHash());
+    };
+    addEventListener('popstate', on);
+    return () => removeEventListener('popstate', on);
   }, []);
 
   const enter = useCallback((p: Provider) => {
@@ -88,7 +117,7 @@ export function App() {
     setPlaylists(null);
     setDeck(null);
     setError('');
-    go('pick');
+    if (!LEVEL[viewFromHash()]) go('pick');
   }, []);
 
   useEffect(() => {
@@ -102,13 +131,17 @@ export function App() {
   }, [enter]);
 
   // A reload or a stale link can point at a screen whose data is gone.
-  const shown: View = !provider ? 'connect' : (view === 'swipe' || view === 'review') && !deck ? 'pick' : view;
+  const shown: View = !provider ? 'connect' : view === 'connect' || !deck ? 'pick' : view;
 
   useEffect(() => {
     scrollTo(0, shown === 'pick' ? place.y : 0);
     main.current?.focus({ preventScroll: true });
     if (shown !== 'review') setOutcome(null);
   }, [shown]);
+  const name = deck?.scope.name;
+  useEffect(() => {
+    document.title = (shown === 'swipe' || shown === 'review') && name ? `${name} – Musinder` : 'Musinder';
+  }, [shown, name]);
 
   async function connect(id: ServiceId) {
     setError('');
@@ -158,15 +191,33 @@ export function App() {
   function open(scope: Scope, tracks: Track[]) {
     const known = new Set(tracks.map((t) => t.id));
     setDeck({ scope, tracks });
+    setReopen(null);
+    sessionStorage.setItem(OPEN, JSON.stringify({ service: provider!.id, scope }));
     setDecisions(loadDecisions(deckKey(provider!, scope)).filter(([id]) => known.has(id)));
     setOutcome(null);
-    go('swipe');
+    if (!LEVEL[viewFromHash()]) go('swipe');
+  }
+
+  /** Drop a list's swipes. Returns a way to bring them back. */
+  function forget(scope: Scope) {
+    const [all, saved] = [loadUnfinished(unfinishedKey(provider!)), loadDecisions(deckKey(provider!, scope))];
+    saveUnfinished(unfinishedKey(provider!), all.filter((u) => !same(u.scope, scope)));
+    saveDecisions(deckKey(provider!, scope), []);
+    refresh();
+    return () => {
+      saveUnfinished(unfinishedKey(provider!), all);
+      saveDecisions(deckKey(provider!, scope), saved);
+      refresh();
+    };
   }
 
   function applied(result: RemoveResult) {
     if (!deck) return;
     setOutcome({ ...result, before: deck.tracks });
     if (!result.removed.length) return;
+    const from = deck.scope.kind === 'playlist' ? deck.scope.name : provider!.libraryName;
+    const batch = { at: new Date().toISOString(), from, songs: result.removed.map((t): [string, string] => [t.title, t.artists[0]?.name ?? '']) };
+    saveHistory(historyKey(provider!), [batch, ...loadHistory(historyKey(provider!))]);
     const gone = new Set(result.removed.map((t) => t.id));
     const rest = { ...deck, tracks: withoutTracks(deck.tracks, result.removed) };
     setDeck(rest);
@@ -177,10 +228,10 @@ export function App() {
 
   function restored() {
     if (!deck || !outcome) return;
+    saveHistory(historyKey(provider!), loadHistory(historyKey(provider!)).slice(1));
     setDeck({ ...deck, tracks: outcome.before });
     setPlaylists(null);
     setLibrary(null);
-    setOutcome(null);
     go('swipe');
   }
 
@@ -193,6 +244,10 @@ export function App() {
           library={library}
           playlists={playlists}
           unfinished={loadUnfinished(unfinishedKey(provider))}
+          history={loadHistory(historyKey(provider))}
+          seen={(s) => localStorage.getItem(deckKey(provider, s)) !== null}
+          reopen={reopen?.service === provider.id ? reopen.scope : null}
+          onForget={forget}
           onLibrary={setLibrary}
           onPlaylists={setPlaylists}
           onOpen={open}
@@ -211,6 +266,7 @@ export function App() {
           removed={split(deck.tracks, decisions).removed}
           onChange={update}
           onApplied={applied}
+          onRemoving={(on) => (removing.current = on)}
           onRestored={restored}
         />
       )}

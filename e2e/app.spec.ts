@@ -67,9 +67,12 @@ test('keyboard, saved place, rescue, remove and put back', async ({ page }) => {
   for (const k of ['ArrowLeft', 'ArrowLeft', 'ArrowRight']) await page.keyboard.press(k);
   await expect(page.getByText('1 left')).toBeVisible();
 
+  // A reload stays in the list, and the list itself says how far it is.
   await page.reload();
+  await expect(page.getByText('1 left')).toBeVisible();
+  await button(page, 'Back to the list').click();
   await button(page, 'Artists').click();
-  await button(page, 'Marlow Tide 4 songs').click();
+  await button(page, 'Marlow Tide 4 songs, 1 left').click();
   await expect(page.getByText('1 left')).toBeVisible();
 
   await button(page, 'Review 2 cuts').click();
@@ -194,7 +197,7 @@ test('an unfinished list is offered again until its cuts are removed', async ({ 
   await expect(page.getByTestId('card')).toBeVisible();
   for (const k of ['ArrowLeft', 'ArrowRight', 'ArrowRight']) await page.keyboard.press(k);
   await expect(page.getByText("That's every song.")).toBeVisible();
-  await page.reload();
+  await button(page, 'Back to the list').click();
   await button(page, /Side C 1 song waiting to be removed/).click();
   await button(page, 'Review 1 cut').click();
   await button(page, 'Remove 1 song').click();
@@ -243,4 +246,105 @@ test('after removing some, the list carries on, and going back keeps the tab and
   await expect(button(page, 'Albums')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByLabel('Search this list')).toHaveValue('paper');
   await expect(button(page, /^Paper Weather/)).toBeVisible();
+});
+
+const open = async (page: Page, name: RegExp) => {
+  await button(page, name).first().click();
+  await expect(page.getByTestId('card')).toBeVisible();
+};
+
+test('a wrong last swipe can be undone, and starting over asks first', async ({ page }) => {
+  await demo(page);
+  await button(page, 'Albums').click();
+  await open(page, /^Side C/);
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowLeft');
+  await button(page, 'Undo last swipe').click();
+  await expect(page.getByText('1 left')).toBeVisible();
+  await page.keyboard.press('ArrowLeft');
+  await button(page, 'Start over').click();
+  await button(page, "Don't forget").click();
+  await expect(button(page, 'Review 3 cuts').first()).toBeVisible();
+  await page.keyboard.press('Control+z');
+  await expect(page.getByText('1 left')).toBeVisible();
+  await page.keyboard.press('ArrowLeft');
+  await button(page, 'Start over').click();
+  await button(page, 'Forget and start over').click();
+  await expect(page.getByText('3 left')).toBeVisible();
+});
+
+test('a song kept in review can be cut again', async ({ page }) => {
+  await demo(page);
+  await open(page, /Gym/);
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ArrowLeft');
+  await button(page, 'Review 2 cuts').click();
+  await button(page, /^Keep /).first().click();
+  await expect(button(page, 'Remove 1 song')).toBeVisible();
+  await button(page, /^Cut again/).click();
+  await expect(button(page, 'Remove 2 songs')).toBeVisible();
+});
+
+test('going back never returns to a screen already left', async ({ page }) => {
+  await demo(page);
+  const start = await page.evaluate(() => history.length);
+  for (let i = 0; i < 3; i++) {
+    await open(page, /Gym/);
+    await button(page, 'Back to the list').click();
+    await expect(page.getByRole('heading', { name: 'What are we cleaning up?' })).toBeVisible();
+  }
+  expect(await page.evaluate(() => history.length)).toBe(start + 1);
+  expect(new URL(page.url()).hash).not.toBe('#/swipe');
+});
+
+test('a removal can be stopped, and leaving is held off until it ends', async ({ page }) => {
+  const s = await spotify(page);
+  await button(page, 'Everything').click();
+  await open(page, /^Go through all 120/);
+  for (let i = 0; i < 90; i++) await page.keyboard.press('ArrowLeft');
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  await page.route('https://api.spotify.com/v1/me/library?*', async (r) => {
+    if (r.request().method() === 'DELETE') await held;
+    return r.fallback();
+  });
+  await button(page, 'Review 90 cuts').click();
+  await button(page, 'Remove 90 songs').click();
+  await expect(page.getByRole('heading', { name: 'Removing 0 of 90 songs' })).toBeVisible();
+  await page.evaluate(() => history.back());
+  await page.waitForTimeout(200);
+  await expect(page.getByRole('heading', { name: /^Removing/ })).toBeVisible();
+  await button(page, 'Stop').click();
+  release();
+  await expect(page.getByText(/You stopped before the last 50 songs/)).toBeVisible();
+  expect(s.liked).toHaveLength(80);
+  await button(page, 'Remove the rest').click();
+  await expect(page.getByRole('heading', { name: /^50 songs removed/ })).toBeVisible();
+  expect(s.liked).toHaveLength(30);
+});
+
+test('no connection is explained, and trying again works', async ({ page }) => {
+  await spotify(page);
+  const lists = 'https://api.spotify.com/v1/playlists/**';
+  await page.route(lists, (r) => r.abort('internetdisconnected'));
+  await button(page, /My mix/).click();
+  await expect(page.getByRole('alert')).toContainText('Check your internet connection');
+  await page.unroute(lists);
+  await open(page, /My mix/);
+});
+
+test('swipes in a list can be forgotten and brought back, and removed songs are listed', async ({ page }) => {
+  await demo(page);
+  await open(page, /Gym/);
+  const first = (await title(page).textContent())!;
+  await page.keyboard.press('ArrowLeft');
+  await button(page, 'Back to the list').click();
+  await button(page, /^Forget swipes in Gym/).click();
+  await expect(page.getByText('Pick up where you left off')).toBeHidden();
+  await button(page, 'Undo').click();
+  await button(page, /^Gym, supposedly 10 left/).click();
+  await button(page, 'Review 1 cut').click();
+  await button(page, 'Remove 1 song').click();
+  await button(page, 'Clean up something else').click();
+  await button(page, 'Removed').click();
+  await expect(page.getByRole('dialog').getByText(first)).toBeVisible();
 });

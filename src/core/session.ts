@@ -66,7 +66,7 @@ export interface Unfinished {
   cuts: number;
 }
 
-const same = (a: Scope, b: Scope) => a.kind === b.kind && a.id === b.id;
+export const same = (a: Scope, b: Scope) => a.kind === b.kind && a.id === b.id;
 
 export function loadUnfinished(key: string): Unfinished[] {
   try {
@@ -87,6 +87,30 @@ export function noteUnfinished(all: Unfinished[], now: Unfinished): Unfinished[]
 export function saveUnfinished(key: string, all: Unfinished[]) {
   try {
     localStorage.setItem(key, JSON.stringify(all));
+  } catch {
+    // As above.
+  }
+}
+
+/** What was removed in one go, kept because some services can't put songs back. */
+export interface Batch {
+  at: string;
+  from: string;
+  songs: [title: string, artist: string][];
+}
+
+export function loadHistory(key: string): Batch[] {
+  try {
+    const v: unknown = JSON.parse(localStorage.getItem(key) ?? '[]');
+    return Array.isArray(v) ? (v as Batch[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveHistory(key: string, all: Batch[]) {
+  try {
+    localStorage.setItem(key, JSON.stringify(all.slice(0, 200)));
   } catch {
     // As above.
   }

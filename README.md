@@ -9,7 +9,7 @@ Clean up your Spotify or Apple Music library one swipe at a time. Swipe right to
 | One artist | Your library |
 | One album | Your library |
 
-Swipes are only marked at first. Nothing is removed until you confirm on the review screen. Your place in each list is saved in the browser. Spotify removals can be put back right after they are made.
+Swipes are only marked at first. Nothing is removed until you confirm on the review screen. Your place in each list is saved in the browser, and a reload carries on where you were. A removal can be stopped partway. Right after one, **Put them back** undoes it for Spotify and for Apple Music playlists (Apple adds them at the end). **Removed** lists everything taken out on this device.
 
 For big libraries:
 
@@ -18,7 +18,7 @@ For big libraries:
 - **Order** starts with the oldest or newest songs, or shuffles them.
 - **Possible repeats** (under Everything) puts songs saved more than once side by side. Remasters count as the same song; live versions and remixes don't.
 
-On a keyboard: `←` cut, `→` keep, `↑` undo, space to play previews as songs come up.
+On a keyboard: `←` cut, `→` keep, `↑` or `Ctrl+Z` undo, space to play previews as songs come up.
 
 ## Run it
 
@@ -52,7 +52,7 @@ That puts a **Musinder** icon on your desktop. Open it, sign in to Apple Music t
 
 The window has two tabs, Musinder and Apple Music. Musinder asks the Apple Music tab to make each request, using the same requests Apple's web player makes when you remove a song there. Your sign-in stays in that tab's browser profile, in `.musinder` in your user folder.
 
-- Removing a song from the library also takes it out of every playlist, and Musinder can't put it back.
+- Removing a song from the library also takes it out of every playlist, and Musinder can't put it back. Its name stays under **Removed**, so you can add it again yourself.
 - Playlists Apple marks as not editable get a cleaned copy instead.
 - Apple doesn't document or support this route. It may stop working if the web player changes.
 

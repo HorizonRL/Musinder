@@ -65,6 +65,19 @@ describe('apple', () => {
     expect(r.unsupported).toBeUndefined();
     expect(r.message).toMatch(/signed out/);
   });
+  it('retries a request that never got an answer, and stops when told', async () => {
+    const replies = [0, 204, 204];
+    const f = vi.fn(async () => ({ status: replies.shift()!, data: null }));
+    const web = createApple(f, () => {}, true);
+    let asked = 0;
+    const r = await web.remove(lib, [track('i.1'), track('i.2'), track('i.3')], undefined, () => ++asked > 2);
+    expect(r).toMatchObject({ stopped: true, removed: [{ id: 'i.1' }, { id: 'i.2' }], failed: [{ id: 'i.3' }] });
+    expect(f).toHaveBeenCalledTimes(3);
+  });
+  it('puts songs back in a playlist but never claims to for the library', () => {
+    expect(api.restore(lib)).toBeUndefined();
+    expect(api.restore({ kind: 'playlist', id: 'p', name: '' })).toBeDefined();
+  });
   it('never tries to edit a playlist Apple has locked', async () => {
     const calls: string[] = [];
     const web = createApple(async (_p, method = 'GET') => {

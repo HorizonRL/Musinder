@@ -1,7 +1,7 @@
 import { mergeRepeats } from '../core/group';
 import type { Progress, Provider, RemoveResult, Track } from '../core/types';
 import { appleToken } from './config';
-import { ApiError, chunk, pool, retrying } from './http';
+import { ApiError, chunk, pool, reach, retrying } from './http';
 
 const API = 'https://api.music.apple.com';
 const SCRIPT = 'https://js-cdn.music.apple.com/musickit/v3/musickit.js';
@@ -52,7 +52,7 @@ export type AppleRequest = (path: string, method?: string, body?: unknown) => Pr
 /** Requests signed with your own developer token. */
 export function directRequest(devToken: string, userToken: string): AppleRequest {
   return async (path, method = 'GET', body) => {
-    const res = await fetch(API + path, {
+    const res = await reach(API + path, {
       method,
       headers: {
         Authorization: `Bearer ${devToken}`,
@@ -80,7 +80,9 @@ export function createApple(request: AppleRequest, signOut: () => void | Promise
           ? web
             ? 'Apple Music refused the request. Check that you are still signed in on the Apple Music tab.'
             : 'Apple Music refused the request. Your sign-in or developer token may have expired.'
-          : `Apple Music returned an error (${res.status}).`,
+          : res.status
+            ? `Apple Music returned an error (${res.status}).`
+            : "Can't reach Apple Music. Check your internet connection, then try again.",
       );
     }
     return res.data;
@@ -155,10 +157,11 @@ export function createApple(request: AppleRequest, signOut: () => void | Promise
      * refused for apps with their own developer token, and for playlists Apple marks as not editable. The first
      * refusal is treated as "unsupported" and the UI offers fallback().
      */
-    async remove(scope, tracks, onProgress): Promise<RemoveResult> {
+    async remove(scope, tracks, onProgress, stopped): Promise<RemoveResult> {
       const removed: Track[] = [];
       if (scope.kind === 'playlist' && locked.has(scope.id)) return { removed, failed: tracks, unsupported: true };
       for (const t of tracks) {
+        if (stopped?.()) return { removed, failed: tracks.slice(removed.length), stopped: true };
         const id = encodeURIComponent(t.id);
         const path =
           scope.kind === 'playlist'
@@ -193,6 +196,17 @@ export function createApple(request: AppleRequest, signOut: () => void | Promise
       }
       return { removed, failed: [] };
     },
+
+    // The songs are still in the library after leaving a playlist, so they can be added again. Songs that left
+    // the library can't: adding them back would lose their date, play count and place in every playlist.
+    restore: (scope) =>
+      scope.kind === 'playlist'
+        ? async (tracks) => {
+            const data = tracks.flatMap((t) => (t.positions ?? [0]).map(() => ({ id: t.id, type: 'library-songs' })));
+            for (const part of chunk(data, 100)) await call(`/v1/me/library/playlists/${scope.id}/tracks`, 'POST', { data: part });
+          }
+        : undefined,
+    restoreNote: 'Apple adds them at the end of the playlist.',
 
     async fallback(scope, all, rejected) {
       let name = 'Musinder: to delete';

@@ -105,10 +105,11 @@ export async function createSpotify(): Promise<Provider> {
       return mergeRepeats(rows.map(({ row }) => toTrack(row.track ?? row.item, row.added_at)).filter(isTrack));
     },
 
-    async remove(scope, tracks, onProgress): Promise<RemoveResult> {
+    async remove(scope, tracks, onProgress, stopped): Promise<RemoveResult> {
       const removed: Track[] = [];
       try {
         for (const part of chunk(tracks, scope.kind === 'playlist' ? 100 : 40)) {
+          if (stopped?.()) return { removed, failed: tracks.slice(removed.length), stopped: true };
           if (scope.kind === 'playlist')
             await call(`/playlists/${scope.id}/items`, 'DELETE', { items: part.map((t) => ({ uri: t.id })) });
           else await call(libraryPath(part), 'DELETE');
@@ -121,7 +122,7 @@ export async function createSpotify(): Promise<Provider> {
       }
     },
 
-    async restore(scope: Scope, tracks) {
+    restore: (scope: Scope) => async (tracks) => {
       if (scope.kind !== 'playlist') {
         // Oldest first, so the newest end up on top again.
         for (const part of chunk([...tracks].sort(byAdded), 40)) await call(libraryPath(part), 'PUT');
