@@ -72,6 +72,8 @@ const lastOpen = (): { service: ServiceId; scope: Scope } | null => {
 let resumed: Promise<Provider | null> | null = null;
 const resume = () =>
   (resumed ??= (async () => {
+    // A link can open the demo directly.
+    if (new URLSearchParams(location.search).has('demo')) return createDemo();
     if (isDesktop && localStorage.getItem(SERVICE) !== 'demo') return connectDesktop(true);
     if (await finishSpotifyLogin()) localStorage.setItem(SERVICE, 'spotify');
     const last = localStorage.getItem(SERVICE);

@@ -1,106 +1,83 @@
+<div align="center">
+
+<img src="public/icon-192.png" width="88" alt="">
+
 # Musinder
 
-Clean up your Spotify or Apple Music library one swipe at a time. Swipe right to keep a song, left to cut it. Works in desktop and phone browsers, and can be added to a phone's home screen.
+**Clean up your music one swipe at a time.**<br>
+Swipe right to keep a song, left to cut it.
 
-| Go through | A left swipe removes the song from |
+[**Try the demo in your browser**](https://horizonrl.github.io/Musinder/?demo) &nbsp;|&nbsp; [**Download for Windows**](https://github.com/HorizonRL/Musinder/releases/latest)
+
+<img src="docs/desk.gif" width="800" alt="Choosing a playlist, swiping songs left and right, then reviewing and removing three of them">
+
+</div>
+
+## What it does
+
+Pick a playlist, an artist, an album or your whole library, and go through it one song at a time. Musinder plays previews as you go, if you want.
+
+**Nothing is removed while you swipe.** Your cuts wait on a review screen until you confirm them.
+
+| | |
 | --- | --- |
-| One playlist | That playlist |
-| Everything | Your library |
-| One artist | Your library |
-| One album | Your library |
+| <img src="docs/pick.png" alt="Choosing what to clean up, with an unfinished list at the top"> | **Stop any time.** Your place in every list is saved, so a library of thousands doesn't have to be done in one go. |
+| <img src="docs/swipe.png" alt="Swiping through a library, with the cut and kept songs at the sides"> | **Go fast.** Use the arrow keys, or settle everything left by an artist with one press. Undo takes back any swipe. |
+| <img src="docs/review.png" alt="Reviewing the songs that are about to be removed"> | **Change your mind.** Spare a song before removing, stop a removal halfway, or look up what you removed later. |
 
-Swipes are only marked at first. Nothing is removed until you confirm on the review screen. Your place in each list is saved in the browser, and a reload carries on where you were. A removal can be stopped partway. Right after one, **Put them back** undoes it for Spotify and for Apple Music playlists (Apple adds them at the end). **Removed** lists everything taken out on this device.
+It can also put songs that look saved more than once side by side, so you can keep the best copy.
 
-For big libraries:
+## Swipe on your phone
 
-- **Pick up where you left off** lists unfinished lists and cuts you haven't confirmed yet.
-- **Cut all / Keep all** settles every remaining song by the current artist. One undo takes it back.
-- **Order** starts with the oldest or newest songs, or shuffles them.
-- **Possible repeats** (under Everything) puts songs saved more than once side by side. Remasters count as the same song; live versions and remixes don't.
+<img src="docs/phone.gif" width="260" align="right" alt="Swiping through a playlist on a phone">
 
-On a keyboard: `←` cut, `→` keep, `↑` or `Ctrl+Z` undo, space to play previews as songs come up.
+Press **Use phone** in the Windows app, turn on phone access, and scan the code. Your PC does the removing, so keep Musinder open there, with both on the same Wi-Fi.
 
-## Download for Windows (Apple Music)
-
-Needs Windows 10 or 11 (64-bit) and Microsoft Edge, which comes with Windows. Two versions are on the releases page:
-
-- **Musinder-Setup** installs it for you, with a Start menu entry. No administrator rights needed. To update, run the newer setup.
-- **Musinder-Portable** runs from a folder. Extract the whole zip, then open `Musinder.exe`. Your sign-in and progress stay in its `data` folder, so never share that folder.
-
-Windows may warn about an unknown publisher, because the files are not signed. You sign in to Apple Music on Apple's own page, on your own PC. Musinder has no server and is not affiliated with Apple.
-
-`npm run package` builds both into `release/`. It needs [Inno Setup 6](https://jrsoftware.org/isinfo.php).
-
-## Run it
-
-```
-npm install
-npm run dev
-```
-
-Open http://127.0.0.1:5173 (not `localhost`, which Spotify rejects). The demo works without an account.
-
-## Connect Spotify
-
-1. Create an app in the [Spotify developer dashboard](https://developer.spotify.com/dashboard). The owner needs Spotify Premium.
-2. Choose Web API and add the redirect URI `http://127.0.0.1:5173/`, including the final slash. For a hosted copy, add its full `https://` address too.
-3. Press **Connect Spotify** in Musinder and paste the Client ID, or set `VITE_SPOTIFY_CLIENT_ID` in `.env`.
-
-A new Spotify app only works for its owner and up to five people added under User Management.
-
-"Library" means Liked Songs. Artists and albums are built from Liked Songs. Saved albums, podcasts and local files are not included.
-
-## Apple Music for your own use (free)
-
-The desktop app needs no developer account. On Windows with Node 24 and Edge, set it up once:
-
-```
-npm install
-npm run app:install
-```
-
-That puts a **Musinder** icon on your desktop. Open it, sign in to Apple Music the first time, and start swiping. Closing the window quits it. After updating the code, run `npm run app:install` again. On other systems, use `npm run build:app` and then `npm run app` with Chrome installed.
-
-The window has two tabs, Musinder and Apple Music. Musinder asks the Apple Music tab to make each request, using the same requests Apple's web player makes when you remove a song there. Your sign-in stays in that tab's browser profile, in `.musinder` in your user folder.
-
-- Removing a song from the library also takes it out of every playlist, and Musinder can't put it back. Its name stays under **Removed**, so you can add it again yourself.
-- Playlists Apple marks as not editable get a cleaned copy instead.
-- Apple doesn't document or support this route. It may stop working if the web player changes.
-
-### On your phone
-
-Press **Use phone**, turn on phone access, and scan the code. The PC does the removing, so keep Musinder open there, with both on the same Wi-Fi. If Windows asks about network access, allow private networks.
-
-- Phone access is off until you turn it on. Turning it off unpairs every phone.
-- The code is the key, so don't share it. The connection is not encrypted, so only use it on a network you trust.
+- If Windows asks about network access, allow private networks.
+- The code is the key to your music, so don't share it. Turning phone access off unpairs every phone.
+- The connection is not encrypted. Only use it on a network you trust.
 - Each device keeps its own place in a list.
 
-### As a browser extension
+<br clear="right">
 
-The same thing inside your normal Edge or Chrome, without the phone option: run `npm run build:extension`, open `edge://extensions` or `chrome://extensions`, turn on **Developer mode**, press **Load unpacked** and choose `dist-extension`. Sign in at https://music.apple.com, then press the Musinder button in the toolbar.
+## Get it (Windows, Apple Music)
 
-## Apple Music with a developer account
+You need 64-bit Windows 10 or 11 and Microsoft Edge, which comes with Windows. [Download](https://github.com/HorizonRL/Musinder/releases/latest) one of these:
 
-This is for hosting Musinder as a website. It needs a paid Apple Developer account, and Apple usually refuses removals.
+- **Musinder-Setup** installs it, with no administrator rights needed. To update, run the newer setup.
+- **Musinder-Portable** runs from a folder. Extract the whole zip, then open `Musinder.exe`. Your sign-in stays in its `data` folder, so never share that folder.
 
-1. Create a MusicKit key and download its `.p8` file. Keep that file private.
-2. Run `npm run apple-token -- path/to/key.p8 KEY_ID TEAM_ID`.
-3. Press **Connect Apple Music** and paste the token, or set `VITE_APPLE_DEVELOPER_TOKEN` in `.env`. It lasts 180 days.
+Windows may warn about an unknown publisher, because the files are not signed. Each release lists checksums so you can compare your download.
 
-**Apple does not document any way for apps to delete music, and developers report that attempts are refused.** Musinder tries, and if Apple refuses it does this instead:
+Then press **Continue with Apple Music** and sign in. You only do that once.
 
-- For a playlist, it makes a copy without the songs you cut. The original is untouched.
-- For your library, it puts the songs you cut in a playlist called "Musinder: to delete", so you can select them all and delete them in Apple Music.
+**Spotify** works too, but needs Spotify Premium, an app registration of your own and some setup. See [other ways to run Musinder](docs/setup.md).
 
-## Host it
+## Good to know
 
-`npm run build` writes a static site to `dist/`. There is no server: sign-in tokens stay in the visitor's browser, and requests go straight to Spotify or Apple. To use it on a phone it must be served over HTTPS.
+| You clean up | A cut song leaves | Can it be put back? |
+| --- | --- | --- |
+| A playlist | That playlist only | Yes, right after. Apple Music adds it at the end. |
+| Your library, an artist or an album | Your library, and on Apple Music every playlist too | Spotify: yes, right after. **Apple Music: no.** |
 
-## Test
+**Removed** lists everything taken out on that device, so you can find a song and add it again yourself.
 
-```
-npm test       # logic and service code
-npm run e2e    # the built app in a browser, desktop and phone, with stand-ins for Spotify and Apple
-```
+- **It may stop working.** Apple has no official way for apps to remove music. Musinder makes the same requests as Apple's own web player, and Apple could change those.
+- **Some playlists can't be edited.** For those, Musinder makes a cleaned copy and leaves the original alone.
 
-The browser tests use an installed Edge (Windows) or Chrome. Set `PW_CHANNEL` to choose another.
+Keys: `←` cut, `→` keep, `↑` or `Ctrl+Z` undo, space for previews.
+
+## Your account and privacy
+
+- You sign in on Apple's own page, on your own PC. The sign-in is stored there, in a browser profile in `.musinder` in your user folder (or in `data` for the portable version).
+- Musinder never sees your password, and its code doesn't read your sign-in tokens. It asks the Apple Music page to make each request.
+- There is no Musinder server, no account and no tracking. Requests go to Apple or Spotify only.
+- On a shared computer, anyone using the same Windows account can open your signed-in Musinder.
+
+## Build it yourself
+
+With Node 24: `npm install`, then `npm run dev`. [Setup and tests](docs/setup.md).
+
+---
+
+Not affiliated with Apple, Spotify or Tinder. The songs and covers shown here are invented.

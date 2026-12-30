@@ -83,6 +83,14 @@ test('keyboard, saved place, rescue, remove and put back', async ({ page }) => {
   await expect(page.getByText('2 left')).toBeVisible();
 });
 
+test('a link opens the demo directly, and leaving it shows the first screen', async ({ page }) => {
+  await page.goto('/?demo');
+  await button(page, 'Exit demo').click();
+  await expect(button(page, 'Connect Spotify')).toBeVisible();
+  await page.reload();
+  await expect(button(page, 'Connect Spotify')).toBeVisible();
+});
+
 test('the browser back button moves between screens', async ({ page }) => {
   await demo(page);
   await button(page, 'Albums').click();
