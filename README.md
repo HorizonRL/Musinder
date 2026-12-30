@@ -62,6 +62,7 @@ Then press **Continue with Apple Music** and sign in. You only do that once.
 
 **Removed** lists everything taken out on that device, so you can find a song and add it again yourself.
 
+- **Start with one song you don't mind losing.** On Apple Music, removing from a playlist has been tried on a real account. Whole-library removal and putting songs back have only been tested against a stand-in so far.
 - **It may stop working.** Apple has no official way for apps to remove music. Musinder makes the same requests as Apple's own web player, and Apple could change those.
 - **Some playlists can't be edited.** For those, Musinder makes a cleaned copy and leaves the original alone.
 
