@@ -20,6 +20,17 @@ For big libraries:
 
 On a keyboard: `←` cut, `→` keep, `↑` or `Ctrl+Z` undo, space to play previews as songs come up.
 
+## Download for Windows (Apple Music)
+
+Needs Windows 10 or 11 (64-bit) and Microsoft Edge, which comes with Windows. Two versions are on the releases page:
+
+- **Musinder-Setup** installs it for you, with a Start menu entry. No administrator rights needed. To update, run the newer setup.
+- **Musinder-Portable** runs from a folder. Extract the whole zip, then open `Musinder.exe`. Your sign-in and progress stay in its `data` folder, so never share that folder.
+
+Windows may warn about an unknown publisher, because the files are not signed. You sign in to Apple Music on Apple's own page, on your own PC. Musinder has no server and is not affiliated with Apple.
+
+`npm run package` builds both into `release/`. It needs [Inno Setup 6](https://jrsoftware.org/isinfo.php).
+
 ## Run it
 
 ```

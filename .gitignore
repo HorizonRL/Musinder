@@ -2,6 +2,7 @@ node_modules
 dist
 dist-extension
 dist-app
+release
 desktop/musinder.ico
 .env
 .env.*

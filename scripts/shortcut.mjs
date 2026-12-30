@@ -1,7 +1,7 @@
 // Puts a Musinder icon on the Windows desktop. Run through `npm run app:install`.
 import { execFileSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { writeIcon } from './icon.mjs';
 
 if (process.platform !== 'win32') {
   console.log('The desktop icon is for Windows. Start Musinder with: npm run app');
@@ -9,18 +9,8 @@ if (process.platform !== 'win32') {
 }
 const root = resolve(import.meta.dirname, '..');
 
-// An .ico file can simply wrap a PNG. A width and height of 0 mean 256 or more.
-const png = readFileSync(join(root, 'public/icon-192.png'));
-const head = Buffer.alloc(22);
-head.writeUInt16LE(1, 2);
-head.writeUInt16LE(1, 4);
-head[6] = head[7] = 192;
-head.writeUInt16LE(1, 10);
-head.writeUInt16LE(32, 12);
-head.writeUInt32LE(png.length, 14);
-head.writeUInt32LE(22, 18);
 const icon = join(root, 'desktop/musinder.ico');
-writeFileSync(icon, Buffer.concat([head, png]));
+writeIcon(join(root, 'public/icon-192.png'), icon);
 
 const made = execFileSync(
   'powershell',

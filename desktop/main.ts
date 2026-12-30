@@ -24,7 +24,8 @@ try {
   }
   process.exit(0);
 } catch (e) {
-  const problem = (e as Error).message.split('\n')[0]!;
+  const first = (e as Error).message.split('\n')[0]!;
+  const problem = /distribution '\w+' is not found/.test(first) ? 'It needs Microsoft Edge, which is not installed on this PC.' : first;
   mkdirSync(home, { recursive: true });
   appendFileSync(join(home, 'musinder.log'), `${new Date().toISOString()} ${(e as Error).stack}\n`);
   console.error(e);

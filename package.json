@@ -1,13 +1,14 @@
 {
   "name": "musinder",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "app": "node desktop/main.ts",
     "app:install": "npm run build:app && node scripts/shortcut.mjs",
+    "package": "npm run build:app && node scripts/package.mjs",
     "build:app": "tsc --noEmit && vite build --mode desktop",
     "build:extension": "tsc --noEmit && vite build --mode extension",
     "preview": "vite preview",
