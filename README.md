@@ -7,6 +7,8 @@
 **Clean up your music one swipe at a time.**<br>
 Swipe right to keep a song, left to cut it.
 
+![status: ready](https://img.shields.io/badge/status-ready-2ea44f)
+
 [**Try the demo in your browser**](https://horizonrl.github.io/Musinder/?demo) &nbsp;|&nbsp; [**Download for Windows**](https://github.com/HorizonRL/Musinder/releases/latest)
 
 <img src="docs/desk.gif" width="800" alt="Choosing a playlist, swiping songs left and right, then reviewing and removing three of them">
